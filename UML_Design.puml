@@ -1,0 +1,211 @@
+
+classDiagram
+direction TB
+
+class GameType {
+    <<enumeration>>
+    NORAML_XO
+    SUS
+    FOUR_IN_ONE_ROW
+    FIVE_BY_FIVE
+    WORD
+    MISERE
+    DIAMOND
+    FOUR_BY_FOUR
+    PRYMID
+    NUMERICAL
+    OBSTACLE
+    INFINITY_GAME
+    ULTMIATE
+    MEMORY
+}
+
+class GameManager {
+    - GameType selectedGame
+    - PlayerType player1Type
+    - PlayerType player2Type
+    + selectGame()
+    + selectPlayers()
+    + createGame()
+    + startGame()
+    + restartGame()
+    + returnToMenu()
+}
+
+class GameWindow {
+    - GameManager manager
+    + showMainMenu()
+    + showGameBoard()
+    + handleCellClick(int row, int col)
+    + updateBoard()
+    + showGameResult()
+    + handleRestart()
+}
+
+class Board~T~ {
+    <<abstract>>
+    # rows
+    # columns
+    # board
+    + update_board(Move move)* bool
+    + is_win(Player player)* bool
+    + is_draw(Player player)* bool
+    + get_valid_moves(symbol)
+    + clone()
+    + undo_move(Move move)
+}
+
+class Player~T~ {
+    <<abstract>>
+    # name
+    # symbol
+    # type
+    + choose_move() optional
+}
+
+class RandomPlayer~T~ {
+    + choose_move() optional
+}
+
+class RandomAI~T~ {
+    + choose_move() optional
+}
+
+class SmartAI~T~ {
+    + choose_move() optional
+    - minimax()
+    - evaluate_board()
+}
+
+class NormalXOBoard {
+    + update_board(Move<char>) bool
+    + is_win(Player<char>) bool
+    + is_draw(Player<char>) bool
+}
+
+class SUSBoard {
+    + update_board(Move<char>) bool
+    + is_win(Player<char>) bool
+    + is_draw(Player<char>) bool
+}
+
+class FourInARowBoard {
+    + update_board(Move<char>) bool
+    + is_win(Player<char>) bool
+    + is_draw(Player<char>) bool
+}
+
+class FiveByFiveBoard {
+    + update_board(Move<char>) bool
+    + is_win(Player<char>) bool
+    + is_draw(Player<char>) bool
+}
+
+class WordBoard {
+    + update_board(Move<char>) bool
+    + is_win(Player<char>) bool
+    + is_draw(Player<char>) bool
+}
+
+class MisereBoard {
+    + update_board(Move<char>) bool
+    + is_win(Player<char>) bool
+    + is_draw(Player<char>) bool
+}
+
+class DiamondBoard {
+    + update_board(Move<char>) bool
+    + is_win(Player<char>) bool
+    + is_draw(Player<char>) bool
+}
+
+class FourByFourBoard {
+    + update_board(Move<char>) bool
+    + is_win(Player<char>) bool
+    + is_draw(Player<char>) bool
+}
+
+class PyramidBoard {
+    + update_board(Move<char>) bool
+    + is_win(Player<char>) bool
+    + is_draw(Player<char>) bool
+}
+
+class NumericalBoard {
+    + update_board(Move<int>) bool
+    + is_win(Player<int>) bool
+    + is_draw(Player<int>) bool
+}
+
+class ObstacleBoard {
+    + update_board(Move<char>) bool
+    + is_win(Player<char>) bool
+    + is_draw(Player<char>) bool
+}
+
+class InfinityBoard {
+    + update_board(Move<char>) bool
+    + is_win(Player<char>) bool
+    + is_draw(Player<char>) bool
+}
+
+class UltimateBoard {
+    + update_board(Move<char>) bool
+    + is_win(Player<char>) bool
+    + is_draw(Player<char>) bool
+}
+
+class MemoryBoard {
+    + update_board(Move<char>) bool
+    + is_win(Player<char>) bool
+    + is_draw(Player<char>) bool
+}
+
+class GameEngine~T~ {
+    - boardPtr
+    - players
+    - current_turn
+    - status
+    + submit_move(Move move) bool
+    + step_ai() bool
+    + run()
+    + get_board()
+    + get_status()
+}
+
+class ConsoleUI~T~ {
+    + display_message()
+    + display_board_matrix()
+    + get_human_move()
+}
+
+GameManager *-- GameEngine : creates and manages
+GameWindow --> GameManager : menu actions
+GameWindow --> GameEngine : GUI events
+
+GameEngine o-- Board : 1
+GameEngine o-- Player : 2
+
+RandomPlayer --|> Player
+RandomAI --|> RandomPlayer
+SmartAI --|> Player
+
+NormalXOBoard --|> Board : specializes T=char
+SUSBoard --|> Board : specializes T=char
+FourInARowBoard --|> Board : specializes T=char
+FiveByFiveBoard --|> Board : specializes T=char
+WordBoard --|> Board : specializes T=char
+MisereBoard --|> Board : specializes T=char
+DiamondBoard --|> Board : specializes T=char
+FourByFourBoard --|> Board : specializes T=char
+PyramidBoard --|> Board : specializes T=char
+NumericalBoard --|> Board : specializes T=int
+ObstacleBoard --|> Board : specializes T=char
+InfinityBoard --|> Board : specializes T=char
+UltimateBoard --|> Board : specializes T=char
+MemoryBoard --|> Board : specializes T=char
+
+Board ..> Move : uses
+Player ..> Move : returns
+GameWindow ..> Player : GUI input
+GameManager --> GameType : selects
