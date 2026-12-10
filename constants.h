@@ -15,3 +15,5 @@ enum class GameType
     ULTMIATE,
     MEMORY,
 };
+
+char const BLANK = ' ';

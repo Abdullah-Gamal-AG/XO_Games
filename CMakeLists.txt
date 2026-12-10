@@ -2,15 +2,30 @@ cmake_minimum_required(VERSION 3.16)
 
 project(xo_games LANGUAGES CXX)
 
-add_executable(xo_games
+set(IMGUI_DIR "${CMAKE_CURRENT_SOURCE_DIR}\\imgui\\imgui-master")
+
+add_executable(xo_games WIN32
     main.cpp
-    src/app.cpp
-    src/game_manager.cpp
-    external/XO_Game.cpp
+    screen_window.cpp
+    "${IMGUI_DIR}\\imgui.cpp"
+    "${IMGUI_DIR}\\imgui_draw.cpp"
+    "${IMGUI_DIR}\\imgui_tables.cpp"
+    "${IMGUI_DIR}\\imgui_widgets.cpp"
+    "${IMGUI_DIR}\\backends\\imgui_impl_win32.cpp"
+    "${IMGUI_DIR}\\backends\\imgui_impl_opengl2.cpp"
 )
 
 target_compile_features(xo_games PRIVATE cxx_std_17)
 target_include_directories(xo_games PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/external"
+    "${IMGUI_DIR}"
+    "${IMGUI_DIR}\\backends"
+)
+
+target_link_libraries(xo_games PRIVATE
+    opengl32
+    gdi32
+    user32
+    imm32
+    dwmapi
 )

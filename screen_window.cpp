@@ -1,0 +1,868 @@
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+
+#include "screen_window.h"
+
+#include "imgui.h"
+#include "imgui_impl_opengl2.h"
+#include "imgui_impl_win32.h"
+
+#include <windows.h>
+#include <GL/gl.h>
+
+#include <algorithm>
+#include <array>
+#include <cfloat>
+#include <cmath>
+
+extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(
+    HWND window, UINT message, WPARAM wParam, LPARAM lParam);
+
+namespace
+{
+constexpr ImVec4 WindowColor = ImVec4(20.0f / 255.0f, 20.0f / 255.0f, 20.0f / 255.0f, 1.0f);
+constexpr ImVec4 PanelColor = ImVec4(32.0f / 255.0f, 32.0f / 255.0f, 32.0f / 255.0f, 1.0f);
+constexpr ImVec4 CellColor = ImVec4(44.0f / 255.0f, 44.0f / 255.0f, 44.0f / 255.0f, 1.0f);
+constexpr ImVec4 BlockedColor = ImVec4(74.0f / 255.0f, 74.0f / 255.0f, 74.0f / 255.0f, 1.0f);
+constexpr ImVec4 HoverColor = ImVec4(68.0f / 255.0f, 68.0f / 255.0f, 68.0f / 255.0f, 1.0f);
+constexpr ImVec4 BorderColor = ImVec4(92.0f / 255.0f, 92.0f / 255.0f, 92.0f / 255.0f, 1.0f);
+constexpr ImVec4 TextColor = ImVec4(232.0f / 255.0f, 232.0f / 255.0f, 232.0f / 255.0f, 1.0f);
+constexpr ImVec4 DisabledTextColor = ImVec4(170.0f / 255.0f, 170.0f / 255.0f, 170.0f / 255.0f, 1.0f);
+constexpr ImVec4 XColor = ImVec4(240.0f / 255.0f, 240.0f / 255.0f, 240.0f / 255.0f, 1.0f);
+constexpr ImVec4 OColor = ImVec4(185.0f / 255.0f, 185.0f / 255.0f, 185.0f / 255.0f, 1.0f);
+constexpr ImVec4 AccentColor = ImVec4(112.0f / 255.0f, 112.0f / 255.0f, 112.0f / 255.0f, 1.0f);
+constexpr ImVec4 AccentHoverColor = ImVec4(145.0f / 255.0f, 145.0f / 255.0f, 145.0f / 255.0f, 1.0f);
+constexpr ImVec4 StartColor = ImVec4(196.0f / 255.0f, 196.0f / 255.0f, 196.0f / 255.0f, 1.0f);
+constexpr ImVec4 WinColor = ImVec4(190.0f / 255.0f, 190.0f / 255.0f, 190.0f / 255.0f, 1.0f);
+
+float DpiScale = 1.0f;
+
+const std::array<GameWindow::GameSpec, 14> GameSpecs = {{
+    {"Classic Tic-Tac-Toe", 3, 3, 3},
+    {"SUS", 3, 3, 3},
+    {"Four in a Row", 6, 7, 4},
+    {"5x5 Tic-Tac-Toe", 5, 5, 3},
+    {"Word Tic-Tac-Toe", 3, 3, 3},
+    {"Misere", 3, 3, 3},
+    {"Diamond", 5, 5, 3},
+    {"4x4 Tic-Tac-Toe", 4, 4, 3},
+    {"Pyramid", 3, 5, 3},
+    {"Numerical Tic-Tac-Toe", 3, 3, 3},
+    {"Obstacle Tic-Tac-Toe", 6, 6, 3},
+    {"Infinity", 3, 3, 3},
+    {"Ultimate Tic-Tac-Toe", 9, 9, 3},
+    {"Memory Tic-Tac-Toe", 3, 3, 3},
+}};
+
+void showWindowError(const wchar_t *message)
+{
+    MessageBoxW(nullptr, message, L"XO Games", MB_OK | MB_ICONERROR);
+}
+
+LRESULT WINAPI windowProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
+{
+    if (ImGui::GetCurrentContext() != nullptr &&
+        ImGui_ImplWin32_WndProcHandler(window, message, wParam, lParam))
+        return TRUE;
+
+    switch (message)
+    {
+    case WM_SIZE:
+        return 0;
+    case WM_GETMINMAXINFO:
+    {
+        auto *limits = reinterpret_cast<MINMAXINFO *>(lParam);
+        limits->ptMinTrackSize.x = static_cast<LONG>(std::lround(800.0f * DpiScale));
+        limits->ptMinTrackSize.y = static_cast<LONG>(std::lround(580.0f * DpiScale));
+        return 0;
+    }
+    case WM_ERASEBKGND:
+        return 1;
+    case WM_SYSCOMMAND:
+        if ((wParam & 0xfff0) == SC_KEYMENU)
+            return 0;
+        break;
+    case WM_DESTROY:
+        PostQuitMessage(0);
+        return 0;
+    }
+
+    return DefWindowProcW(window, message, wParam, lParam);
+}
+}
+
+const GameWindow::GameSpec &GameWindow::gameSpec(int index)
+{
+    return GameSpecs[static_cast<std::size_t>(index)];
+}
+
+void GameWindow::render()
+{
+    if (board_.empty())
+        resetBoard(false);
+
+    processAi();
+
+    ImGuiViewport *viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->WorkPos);
+    ImGui::SetNextWindowSize(viewport->WorkSize);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+    ImGui::PushStyleVar(
+        ImGuiStyleVar_WindowPadding,
+        ImVec2(18.0f * DpiScale, 16.0f * DpiScale));
+
+    constexpr ImGuiWindowFlags flags =
+        ImGuiWindowFlags_NoDecoration |
+        ImGuiWindowFlags_NoMove |
+        ImGuiWindowFlags_NoResize |
+        ImGuiWindowFlags_NoSavedSettings;
+
+    ImGui::Begin("XO Games##Main", nullptr, flags);
+    const ImVec2 available = ImGui::GetContentRegionAvail();
+    const float menuWidth = std::max(250.0f * DpiScale, available.x * 0.30f);
+    const float gameWidth = available.x - menuWidth - ImGui::GetStyle().ItemSpacing.x;
+
+    renderGameArea(gameWidth);
+    ImGui::SameLine();
+    renderControlMenu(menuWidth, available.y);
+
+    ImGui::End();
+    ImGui::PopStyleVar(2);
+}
+
+void GameWindow::renderGameArea(float width)
+{
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, WindowColor);
+    ImGui::BeginChild("GameArea", ImVec2(width, 0.0f), false);
+
+    ImGui::Dummy(ImVec2(0.0f, 4.0f * DpiScale));
+    const float statusWidth = ImGui::CalcTextSize(status_.c_str()).x;
+    ImGui::SetCursorPosX(std::max(0.0f, (width - statusWidth) * 0.5f));
+    ImGui::PushStyleColor(ImGuiCol_Text, matchFinished_ ? WinColor : TextColor);
+    ImGui::TextUnformatted(status_.c_str());
+    ImGui::PopStyleColor();
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+
+    renderBoard();
+
+    ImGui::EndChild();
+    ImGui::PopStyleColor();
+}
+
+void GameWindow::renderBoard()
+{
+    const GameSpec &spec = gameSpec(selectedGame_);
+    const ImVec2 available = ImGui::GetContentRegionAvail();
+    const float spacing = std::min(
+        ImGui::GetStyle().ItemSpacing.x, ImGui::GetStyle().ItemSpacing.y);
+    const float cellSize = std::max(
+        18.0f * DpiScale,
+        std::min((available.x - spacing * (spec.columns - 1)) / spec.columns,
+                 (available.y - spacing * (spec.rows - 1)) / spec.rows));
+    const float boardWidth = cellSize * spec.columns + spacing * (spec.columns - 1);
+    const float boardHeight = cellSize * spec.rows + spacing * (spec.rows - 1);
+    const float startX = std::max(0.0f, (available.x - boardWidth) * 0.5f);
+    const float startY = std::max(0.0f, (available.y - boardHeight) * 0.5f);
+    const ImVec2 origin = ImGui::GetCursorPos();
+    const std::vector<std::pair<int, int>> validMoves = legalMoves();
+    const bool fourInARow = selectedGame_ == 2;
+    const bool isMemoryGame = selectedGame_ == 13;
+    const bool humanTurn = matchStarted_ && !matchFinished_ &&
+                           playerTypes_[currentPlayer_] == 0;
+    int hoveredColumn = -1;
+    int hoveredLandingRow = -1;
+
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 8.0f * DpiScale);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, DpiScale);
+    ImGui::PushStyleColor(ImGuiCol_Border, BorderColor);
+
+    for (int row = 0; row < spec.rows; ++row)
+    {
+        for (int column = 0; column < spec.columns; ++column)
+        {
+            ImGui::SetCursorPos(ImVec2(
+                origin.x + startX + column * (cellSize + spacing),
+                origin.y + startY + row * (cellSize + spacing)));
+
+            const char cell = board_[row][column];
+            const bool blocked = cell == '#';
+            const bool isWinningCell = winningCells_[row][column];
+            if (!isPlayable(row, column) && !blocked)
+            {
+                ImGui::Dummy(ImVec2(cellSize, cellSize));
+                continue;
+            }
+
+            int landingRow = -1;
+            if (fourInARow)
+            {
+                for (const auto &move : validMoves)
+                {
+                    if (move.second == column)
+                    {
+                        landingRow = move.first;
+                        break;
+                    }
+                }
+            }
+            const bool isLegal = std::find(
+                validMoves.begin(), validMoves.end(), std::make_pair(row, column)) != validMoves.end();
+            const bool canClick = humanTurn && !blocked && cell == ' ' &&
+                                  (fourInARow ? landingRow >= 0
+                                              : isPlayable(row, column) && isLegal);
+            const ImVec4 baseColor = blocked
+                                         ? BlockedColor
+                                         : (isWinningCell ? WinColor : CellColor);
+            const ImVec4 hoverColor = canClick ? HoverColor : baseColor;
+            const ImVec4 activeColor = canClick ? AccentColor : baseColor;
+
+            ImGui::PushID(row * spec.columns + column);
+            ImGui::PushStyleColor(ImGuiCol_Button, baseColor);
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, hoverColor);
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive, activeColor);
+            const bool clicked = ImGui::Button("##cell", ImVec2(cellSize, cellSize));
+            const ImVec2 cellMin = ImGui::GetItemRectMin();
+            const bool hovered = canClick && ImGui::IsItemHovered();
+            if (fourInARow && hovered && !clicked)
+            {
+                hoveredColumn = column;
+                hoveredLandingRow = landingRow;
+            }
+
+            char displayedCell = cell;
+            if (isMemoryGame && cell != ' ' && !matchFinished_ &&
+                ImGui::GetTime() >= memoryRevealUntil_[row][column])
+                displayedCell = ' ';
+
+            if (displayedCell != ' ')
+            {
+                const float fontSize = cellSize * 0.55f;
+                const ImVec2 textSize = ImGui::GetFont()->CalcTextSizeA(
+                    fontSize, FLT_MAX, 0.0f, &displayedCell, &displayedCell + 1);
+                const ImVec2 textPosition(
+                    cellMin.x + (cellSize - textSize.x) * 0.5f,
+                    cellMin.y + (cellSize - textSize.y) * 0.5f);
+                const ImVec4 markColor = blocked
+                                             ? DisabledTextColor
+                                             : (isWinningCell
+                                                    ? WindowColor
+                                                    : (cell >= '0' && cell <= '9'
+                                                           ? ((cell - '0') % 2 == 1 ? XColor : OColor)
+                                                           : (cell == 'X' ? XColor : OColor)));
+                ImGui::GetWindowDrawList()->AddText(
+                    ImGui::GetFont(), fontSize,
+                    textPosition, ImGui::ColorConvertFloat4ToU32(markColor),
+                    &displayedCell, &displayedCell + 1);
+            }
+
+            if (clicked && canClick)
+                submitMove(row, column);
+
+            ImGui::PopStyleColor(3);
+            ImGui::PopID();
+        }
+    }
+
+    const ImVec2 boardMin(
+        ImGui::GetWindowPos().x + origin.x + startX,
+        ImGui::GetWindowPos().y + origin.y + startY);
+    ImDrawList *drawList = ImGui::GetWindowDrawList();
+    if (fourInARow && hoveredColumn >= 0 && hoveredLandingRow >= 0)
+    {
+        const ImVec2 landingMin(
+            boardMin.x + hoveredColumn * (cellSize + spacing),
+            boardMin.y + hoveredLandingRow * (cellSize + spacing));
+        const ImVec2 landingMax(landingMin.x + cellSize, landingMin.y + cellSize);
+        drawList->AddRect(
+            landingMin, landingMax, ImGui::ColorConvertFloat4ToU32(AccentHoverColor),
+            8.0f * DpiScale, 0, 3.0f * DpiScale);
+
+        const char ghostMark = currentPlayer_ == 0 ? 'X' : 'O';
+        const float fontSize = cellSize * 0.55f;
+        const ImVec2 textSize = ImGui::GetFont()->CalcTextSizeA(
+            fontSize, FLT_MAX, 0.0f, &ghostMark, &ghostMark + 1);
+        drawList->AddText(
+            ImGui::GetFont(), fontSize,
+            ImVec2(landingMin.x + (cellSize - textSize.x) * 0.5f,
+                   landingMin.y + (cellSize - textSize.y) * 0.5f),
+            ImGui::ColorConvertFloat4ToU32(DisabledTextColor),
+            &ghostMark, &ghostMark + 1);
+    }
+
+    if (selectedGame_ == 12)
+    {
+        const ImU32 separatorColor = ImGui::ColorConvertFloat4ToU32(AccentHoverColor);
+        for (int boundary = 3; boundary < spec.columns; boundary += 3)
+        {
+            const float x = boardMin.x + boundary * (cellSize + spacing) - spacing * 0.5f;
+            drawList->AddLine(
+                ImVec2(x, boardMin.y), ImVec2(x, boardMin.y + boardHeight),
+                separatorColor, 3.0f * DpiScale);
+        }
+        for (int boundary = 3; boundary < spec.rows; boundary += 3)
+        {
+            const float y = boardMin.y + boundary * (cellSize + spacing) - spacing * 0.5f;
+            drawList->AddLine(
+                ImVec2(boardMin.x, y), ImVec2(boardMin.x + boardWidth, y),
+                separatorColor, 3.0f * DpiScale);
+        }
+    }
+
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar(2);
+}
+
+void GameWindow::renderControlMenu(float width, float height)
+{
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, PanelColor);
+    ImGui::PushStyleColor(ImGuiCol_Border, BorderColor);
+    ImGui::BeginChild("ControlMenu", ImVec2(width, height), true);
+
+    ImGui::TextColored(TextColor, "XO GAMES");
+    ImGui::TextDisabled("Pick a game and players");
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+    ImGui::Text("GAME MODE");
+
+    const ImGuiStyle &style = ImGui::GetStyle();
+    const float lineHeight = ImGui::GetTextLineHeightWithSpacing();
+    const float controlsHeight =
+        lineHeight * 5.0f +
+        ImGui::GetFrameHeight() * 2.0f +
+        style.ItemSpacing.y * 9.0f +
+        48.0f * DpiScale;
+    const float listHeight = std::max(
+        80.0f * DpiScale,
+        ImGui::GetContentRegionAvail().y - controlsHeight);
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, WindowColor);
+    ImGui::BeginChild("GameList", ImVec2(0.0f, listHeight), true);
+    for (int index = 0; index < static_cast<int>(GameSpecs.size()); ++index)
+    {
+        const bool selected = selectedGame_ == index;
+        if (selected)
+        {
+            ImGui::PushStyleColor(ImGuiCol_Header, AccentColor);
+            ImGui::PushStyleColor(ImGuiCol_Text, TextColor);
+        }
+        if (ImGui::Selectable(GameSpecs[static_cast<std::size_t>(index)].name, selected))
+            selectGame(index);
+        if (selected)
+            ImGui::PopStyleColor(2);
+    }
+    ImGui::EndChild();
+    ImGui::PopStyleColor();
+
+    ImGui::Spacing();
+    ImGui::Text("PLAYERS");
+    ImGui::Spacing();
+    ImGui::TextUnformatted("Player 1 (X)");
+    const char *playerOptions[] = {"Human", "Random AI", "Smart AI"};
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+    ImGui::Combo("##player1", &playerTypes_[0], playerOptions, IM_ARRAYSIZE(playerOptions));
+    ImGui::Spacing();
+    ImGui::TextUnformatted("Player 2 (O)");
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+    ImGui::Combo("##player2", &playerTypes_[1], playerOptions, IM_ARRAYSIZE(playerOptions));
+    ImGui::Spacing();
+
+    ImGui::PushStyleColor(ImGuiCol_Button, StartColor);
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, AccentHoverColor);
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, AccentColor);
+    ImGui::PushStyleColor(ImGuiCol_Text, WindowColor);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 8.0f * DpiScale);
+    if (ImGui::Button(matchStarted_ ? "Restart" : "Start",
+                      ImVec2(-FLT_MIN, 48.0f * DpiScale)))
+        resetBoard(true);
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor(4);
+
+    ImGui::Spacing();
+    ImGui::TextWrapped("%s", GameSpecs[static_cast<std::size_t>(selectedGame_)].name);
+    if (matchStarted_ && !matchFinished_)
+        ImGui::TextDisabled("Match in progress");
+    else if (matchFinished_)
+        ImGui::TextDisabled("Match complete");
+    else
+        ImGui::TextDisabled("Ready when you are");
+
+    ImGui::EndChild();
+    ImGui::PopStyleColor(2);
+}
+
+void GameWindow::selectGame(int index)
+{
+    if (index == selectedGame_)
+        return;
+
+    selectedGame_ = index;
+    resetBoard(false);
+}
+
+void GameWindow::resetBoard(bool startMatch)
+{
+    const GameSpec &spec = gameSpec(selectedGame_);
+    board_.assign(spec.rows, std::vector<char>(spec.columns, ' '));
+    winningCells_.assign(spec.rows, std::vector<bool>(spec.columns, false));
+    memoryRevealUntil_.assign(spec.rows, std::vector<double>(spec.columns, 0.0));
+    availableNumbers_ = {1, 2, 3, 4, 5, 6, 7, 8, 9};
+    currentPlayer_ = 0;
+    matchStarted_ = startMatch;
+    matchFinished_ = false;
+    nextAiMoveTime_ = 0.0;
+    status_ = startMatch ? "Player 1's turn (X)" : "Choose a game and press Start";
+    if (startMatch && selectedGame_ == 9)
+        status_ += " - place an odd number";
+
+    if (selectedGame_ == 10)
+    {
+        board_[1][1] = '#';
+        board_[2][4] = '#';
+        board_[4][2] = '#';
+        board_[4][5] = '#';
+    }
+}
+
+bool GameWindow::isPlayable(int row, int column) const
+{
+    const GameSpec &spec = gameSpec(selectedGame_);
+    if (row < 0 || row >= spec.rows || column < 0 || column >= spec.columns)
+        return false;
+
+    if (selectedGame_ == 6)
+        return std::abs(row - 2) + std::abs(column - 2) <= 2;
+    if (selectedGame_ == 8)
+        return (row == 0 && column == 2) ||
+               (row == 1 && column >= 1 && column <= 3) ||
+               row == 2;
+
+    return board_[row][column] != '#';
+}
+
+std::vector<std::pair<int, int>> GameWindow::legalMoves() const
+{
+    std::vector<std::pair<int, int>> moves;
+    if (!matchStarted_ || matchFinished_)
+        return moves;
+
+    const GameSpec &spec = gameSpec(selectedGame_);
+    if (selectedGame_ == 2)
+    {
+        for (int column = 0; column < spec.columns; ++column)
+        {
+            for (int row = spec.rows - 1; row >= 0; --row)
+            {
+                if (board_[row][column] == ' ')
+                {
+                    moves.emplace_back(row, column);
+                    break;
+                }
+            }
+        }
+        return moves;
+    }
+
+    for (int row = 0; row < spec.rows; ++row)
+    {
+        for (int column = 0; column < spec.columns; ++column)
+        {
+            if (isPlayable(row, column) && board_[row][column] == ' ')
+                moves.emplace_back(row, column);
+        }
+    }
+    return moves;
+}
+
+bool GameWindow::submitMove(int row, int column)
+{
+    if (!matchStarted_ || matchFinished_ || playerTypes_[currentPlayer_] != 0)
+        return false;
+
+    if (selectedGame_ == 2)
+    {
+        for (int candidateRow = gameSpec(selectedGame_).rows - 1; candidateRow >= 0; --candidateRow)
+        {
+            if (board_[candidateRow][column] == ' ')
+            {
+                row = candidateRow;
+                break;
+            }
+        }
+    }
+
+    if (!isPlayable(row, column) || board_[row][column] != ' ')
+        return false;
+
+    char mark = currentPlayer_ == 0 ? 'X' : 'O';
+    if (selectedGame_ == 9)
+    {
+        const int parity = currentPlayer_ == 0 ? 1 : 0;
+        const auto number = std::find_if(
+            availableNumbers_.begin(), availableNumbers_.end(),
+            [parity](int value) { return value % 2 == parity; });
+        if (number == availableNumbers_.end())
+            return false;
+        mark = static_cast<char>('0' + *number);
+        availableNumbers_.erase(number);
+    }
+
+    board_[row][column] = mark;
+    if (selectedGame_ == 13)
+        memoryRevealUntil_[row][column] = ImGui::GetTime() + 1.0;
+    auto winningLine = findWinningLine(row, column, mark);
+    if (!winningLine.empty())
+    {
+        for (const auto &cell : winningLine)
+            winningCells_[cell.first][cell.second] = true;
+
+        const int winner = selectedGame_ == 5 ? 1 - currentPlayer_ : currentPlayer_;
+        status_ = winner == 0 ? "Player 1 (X) wins!" : "Player 2 (O) wins!";
+        if (selectedGame_ == 5)
+            status_ += " (Misere)";
+        matchFinished_ = true;
+        return true;
+    }
+
+    currentPlayer_ = 1 - currentPlayer_;
+    status_ = currentPlayer_ == 0
+                  ? "Player 1's turn (X)"
+                  : "Player 2's turn (O)";
+    if (selectedGame_ == 9)
+        status_ += currentPlayer_ == 0 ? " - place an odd number" : " - place an even number";
+
+    if (legalMoves().empty())
+    {
+        matchFinished_ = true;
+        status_ = "It's a draw!";
+    }
+    return true;
+}
+
+std::vector<std::pair<int, int>> GameWindow::findWinningLine(
+    int row, int column, char mark) const
+{
+    const GameSpec &spec = gameSpec(selectedGame_);
+    constexpr std::array<std::pair<int, int>, 4> directions = {{
+        {0, 1}, {1, 0}, {1, 1}, {1, -1}}};
+
+    for (const auto &direction : directions)
+    {
+        for (int offset = -(spec.lineLength - 1); offset <= 0; ++offset)
+        {
+            std::vector<std::pair<int, int>> line;
+            int total = 0;
+            bool matches = true;
+            bool includesMove = false;
+
+            for (int index = 0; index < spec.lineLength; ++index)
+            {
+                const int cellRow = row + (offset + index) * direction.first;
+                const int cellColumn = column + (offset + index) * direction.second;
+                if (cellRow < 0 || cellRow >= spec.rows ||
+                    cellColumn < 0 || cellColumn >= spec.columns ||
+                    !isPlayable(cellRow, cellColumn))
+                {
+                    matches = false;
+                    break;
+                }
+
+                const char value = board_[cellRow][cellColumn];
+                if (cellRow == row && cellColumn == column)
+                    includesMove = true;
+
+                if (selectedGame_ == 9)
+                {
+                    if (value < '1' || value > '9')
+                    {
+                        matches = false;
+                        break;
+                    }
+                    total += value - '0';
+                }
+                else if (value != mark)
+                {
+                    matches = false;
+                    break;
+                }
+                line.emplace_back(cellRow, cellColumn);
+            }
+
+            if (matches && includesMove &&
+                (selectedGame_ != 9 || total == 15))
+                return line;
+        }
+    }
+    return {};
+}
+
+bool GameWindow::wouldWin(int row, int column, char mark)
+{
+    if (selectedGame_ == 9)
+        return false;
+    board_[row][column] = mark;
+    const bool wins = !findWinningLine(row, column, mark).empty();
+    board_[row][column] = ' ';
+    return wins;
+}
+
+std::pair<int, int> GameWindow::chooseAiMove()
+{
+    const auto moves = legalMoves();
+    if (moves.empty())
+        return {-1, -1};
+
+    if (playerTypes_[currentPlayer_] == 2 && selectedGame_ != 9)
+    {
+        const char ownMark = currentPlayer_ == 0 ? 'X' : 'O';
+        const char otherMark = currentPlayer_ == 0 ? 'O' : 'X';
+        std::vector<std::pair<int, int>> safeMoves = moves;
+        if (selectedGame_ == 5)
+        {
+            safeMoves.erase(
+                std::remove_if(
+                    safeMoves.begin(), safeMoves.end(),
+                    [this, ownMark](const auto &move)
+                    {
+                        return wouldWin(move.first, move.second, ownMark);
+                    }),
+                safeMoves.end());
+        }
+        if (safeMoves.empty())
+            safeMoves = moves;
+
+        if (selectedGame_ != 5)
+        {
+            for (const auto &move : safeMoves)
+            {
+                if (wouldWin(move.first, move.second, ownMark))
+                    return move;
+            }
+        }
+        for (const auto &move : safeMoves)
+        {
+            if (wouldWin(move.first, move.second, otherMark))
+                return move;
+        }
+
+        const int centerRow = gameSpec(selectedGame_).rows / 2;
+        const int centerColumn = gameSpec(selectedGame_).columns / 2;
+        auto center = std::min_element(
+            safeMoves.begin(), safeMoves.end(),
+            [centerRow, centerColumn](const auto &left, const auto &right)
+            {
+                const int leftDistance = std::abs(left.first - centerRow) +
+                                         std::abs(left.second - centerColumn);
+                const int rightDistance = std::abs(right.first - centerRow) +
+                                          std::abs(right.second - centerColumn);
+                return leftDistance < rightDistance;
+            });
+        return *center;
+    }
+
+    std::uniform_int_distribution<std::size_t> distribution(0, moves.size() - 1);
+    return moves[distribution(random_)];
+}
+
+void GameWindow::processAi()
+{
+    if (!matchStarted_ || matchFinished_ || playerTypes_[currentPlayer_] == 0 ||
+        ImGui::GetTime() < nextAiMoveTime_)
+        return;
+
+    const auto move = chooseAiMove();
+    if (move.first >= 0)
+    {
+        const int activePlayer = currentPlayer_;
+        const int configuredType = playerTypes_[activePlayer];
+        playerTypes_[activePlayer] = 0;
+        submitMove(move.first, move.second);
+        playerTypes_[activePlayer] = configuredType;
+        nextAiMoveTime_ = ImGui::GetTime() + 0.3;
+    }
+}
+
+int run_app()
+{
+    ImGui_ImplWin32_EnableDpiAwareness();
+    const POINT primaryMonitorPoint = {0, 0};
+    DpiScale = ImGui_ImplWin32_GetDpiScaleForMonitor(
+        MonitorFromPoint(primaryMonitorPoint, MONITOR_DEFAULTTOPRIMARY));
+    if (!std::isfinite(DpiScale) || DpiScale <= 0.0f)
+        DpiScale = 1.0f;
+
+    const HINSTANCE instance = GetModuleHandleW(nullptr);
+    const wchar_t *className = L"XO_Games_ImGui_Window";
+    WNDCLASSEXW windowClass = {};
+    windowClass.cbSize = sizeof(windowClass);
+    windowClass.style = CS_OWNDC;
+    windowClass.lpfnWndProc = windowProcedure;
+    windowClass.hInstance = instance;
+    windowClass.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
+    windowClass.lpszClassName = className;
+
+    if (!RegisterClassExW(&windowClass))
+    {
+        showWindowError(L"Could not register the application window.");
+        return 1;
+    }
+
+    HWND window = CreateWindowW(
+        className, L"XO Games", WS_OVERLAPPEDWINDOW,
+        CW_USEDEFAULT, CW_USEDEFAULT,
+        static_cast<int>(std::lround(960.0f * DpiScale)),
+        static_cast<int>(std::lround(680.0f * DpiScale)),
+        nullptr, nullptr, instance, nullptr);
+    if (window == nullptr)
+    {
+        UnregisterClassW(className, instance);
+        showWindowError(L"Could not create the application window.");
+        return 1;
+    }
+
+    HDC deviceContext = GetDC(window);
+    PIXELFORMATDESCRIPTOR pixelFormat = {};
+    pixelFormat.nSize = sizeof(pixelFormat);
+    pixelFormat.nVersion = 1;
+    pixelFormat.dwFlags = PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | PFD_DOUBLEBUFFER;
+    pixelFormat.iPixelType = PFD_TYPE_RGBA;
+    pixelFormat.cColorBits = 32;
+    pixelFormat.cAlphaBits = 8;
+    pixelFormat.cDepthBits = 24;
+    pixelFormat.iLayerType = PFD_MAIN_PLANE;
+
+    const int format = ChoosePixelFormat(deviceContext, &pixelFormat);
+    if (format == 0 || !SetPixelFormat(deviceContext, format, &pixelFormat))
+    {
+        ReleaseDC(window, deviceContext);
+        DestroyWindow(window);
+        UnregisterClassW(className, instance);
+        showWindowError(L"Could not initialize the OpenGL pixel format.");
+        return 1;
+    }
+
+    HGLRC renderContext = wglCreateContext(deviceContext);
+    if (renderContext == nullptr || !wglMakeCurrent(deviceContext, renderContext))
+    {
+        if (renderContext != nullptr)
+            wglDeleteContext(renderContext);
+        ReleaseDC(window, deviceContext);
+        DestroyWindow(window);
+        UnregisterClassW(className, instance);
+        showWindowError(L"Could not initialize OpenGL.");
+        return 1;
+    }
+
+    ShowWindow(window, SW_SHOWDEFAULT);
+    UpdateWindow(window);
+
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGuiIO &io = ImGui::GetIO();
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+
+    ImGuiStyle &style = ImGui::GetStyle();
+    for (ImVec4 &color : style.Colors)
+        color = PanelColor;
+    style.Colors[ImGuiCol_WindowBg] = WindowColor;
+    style.Colors[ImGuiCol_ChildBg] = PanelColor;
+    style.Colors[ImGuiCol_PopupBg] = PanelColor;
+    style.Colors[ImGuiCol_Text] = TextColor;
+    style.Colors[ImGuiCol_TextDisabled] = DisabledTextColor;
+    style.Colors[ImGuiCol_Border] = BorderColor;
+    style.Colors[ImGuiCol_Separator] = BorderColor;
+    style.Colors[ImGuiCol_FrameBg] = CellColor;
+    style.Colors[ImGuiCol_FrameBgHovered] = HoverColor;
+    style.Colors[ImGuiCol_FrameBgActive] = AccentColor;
+    style.Colors[ImGuiCol_Header] = PanelColor;
+    style.Colors[ImGuiCol_HeaderHovered] = HoverColor;
+    style.Colors[ImGuiCol_HeaderActive] = AccentHoverColor;
+    style.Colors[ImGuiCol_Button] = CellColor;
+    style.Colors[ImGuiCol_ButtonHovered] = HoverColor;
+    style.Colors[ImGuiCol_ButtonActive] = AccentColor;
+    style.Colors[ImGuiCol_CheckMark] = AccentHoverColor;
+    style.Colors[ImGuiCol_SliderGrab] = AccentColor;
+    style.Colors[ImGuiCol_SliderGrabActive] = AccentHoverColor;
+    style.Colors[ImGuiCol_ScrollbarGrab] = AccentColor;
+    style.Colors[ImGuiCol_ScrollbarGrabHovered] = AccentHoverColor;
+    style.Colors[ImGuiCol_ScrollbarGrabActive] = BorderColor;
+    style.Colors[ImGuiCol_NavCursor] = AccentHoverColor;
+    style.WindowRounding = 10.0f;
+    style.ChildRounding = 10.0f;
+    style.FrameRounding = 6.0f;
+    style.PopupRounding = 6.0f;
+    style.ScrollbarRounding = 8.0f;
+    style.WindowBorderSize = 0.0f;
+    style.ScaleAllSizes(DpiScale);
+    style.FontScaleDpi = DpiScale;
+
+    if (!ImGui_ImplWin32_InitForOpenGL(window))
+    {
+        ImGui::DestroyContext();
+        wglMakeCurrent(nullptr, nullptr);
+        wglDeleteContext(renderContext);
+        ReleaseDC(window, deviceContext);
+        DestroyWindow(window);
+        UnregisterClassW(className, instance);
+        showWindowError(L"Could not initialize the ImGui Windows backend.");
+        return 1;
+    }
+    if (!ImGui_ImplOpenGL2_Init())
+    {
+        ImGui_ImplWin32_Shutdown();
+        ImGui::DestroyContext();
+        wglMakeCurrent(nullptr, nullptr);
+        wglDeleteContext(renderContext);
+        ReleaseDC(window, deviceContext);
+        DestroyWindow(window);
+        UnregisterClassW(className, instance);
+        showWindowError(L"Could not initialize the ImGui OpenGL backend.");
+        return 1;
+    }
+
+    GameWindow game;
+    bool done = false;
+    while (!done)
+    {
+        MSG message;
+        while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE))
+        {
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+            if (message.message == WM_QUIT)
+                done = true;
+        }
+        if (done)
+            break;
+        if (IsIconic(window))
+        {
+            Sleep(10);
+            continue;
+        }
+
+        ImGui_ImplOpenGL2_NewFrame();
+        ImGui_ImplWin32_NewFrame();
+        ImGui::NewFrame();
+        game.render();
+        ImGui::Render();
+
+        RECT clientRect;
+        GetClientRect(window, &clientRect);
+        glViewport(0, 0, clientRect.right - clientRect.left, clientRect.bottom - clientRect.top);
+        glClearColor(WindowColor.x, WindowColor.y, WindowColor.z, WindowColor.w);
+        glClear(GL_COLOR_BUFFER_BIT);
+        ImGui_ImplOpenGL2_RenderDrawData(ImGui::GetDrawData());
+        SwapBuffers(deviceContext);
+    }
+
+    ImGui_ImplOpenGL2_Shutdown();
+    ImGui_ImplWin32_Shutdown();
+    ImGui::DestroyContext();
+    wglMakeCurrent(nullptr, nullptr);
+    wglDeleteContext(renderContext);
+    ReleaseDC(window, deviceContext);
+    DestroyWindow(window);
+    UnregisterClassW(className, instance);
+    return 0;
+}
