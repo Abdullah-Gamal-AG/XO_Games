@@ -11,6 +11,7 @@ public:
     NormalXOBoard();
     bool update_board(const bgf::Move<char> &move) override;
     bool is_win(const bgf::Player<char> &player) const override;
+    bool is_lose(const bgf::Player<char> &player) const override { return false; }
     bool is_draw(const bgf::Player<char> &player) const override;
     std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
 };
@@ -21,6 +22,7 @@ public:
     SUSBoard();
     bool update_board(const bgf::Move<char> &move) override;
     bool is_win(const bgf::Player<char> &player) const override;
+    bool is_lose(const bgf::Player<char> &player) const override { return false; }
     bool is_draw(const bgf::Player<char> &player) const override;
     std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
 };
@@ -31,6 +33,7 @@ public:
     FourInARowBoard();
     bool update_board(const bgf::Move<char> &move) override;
     bool is_win(const bgf::Player<char> &player) const override;
+    bool is_lose(const bgf::Player<char> &player) const override { return false; }
     bool is_draw(const bgf::Player<char> &player) const override;
     std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
 };
@@ -41,6 +44,7 @@ public:
     FiveByFiveBoard();
     bool update_board(const bgf::Move<char> &move) override;
     bool is_win(const bgf::Player<char> &player) const override;
+    bool is_lose(const bgf::Player<char> &player) const override { return false; }
     bool is_draw(const bgf::Player<char> &player) const override;
     std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
 };
@@ -51,6 +55,7 @@ public:
     WordBoard();
     bool update_board(const bgf::Move<char> &move) override;
     bool is_win(const bgf::Player<char> &player) const override;
+    bool is_lose(const bgf::Player<char> &player) const override { return false; }
     bool is_draw(const bgf::Player<char> &player) const override;
     std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
 };
@@ -61,36 +66,58 @@ public:
     MisereBoard();
     bool update_board(const bgf::Move<char> &move) override;
     bool is_win(const bgf::Player<char> &player) const override;
+    bool is_lose(const bgf::Player<char> &player) const override;
     bool is_draw(const bgf::Player<char> &player) const override;
     std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
 };
 
 class DiamondBoard : public bgf::Board<char>
 {
+private:
+    struct DiamondLine
+    {
+        int direction;
+        std::vector<std::pair<int, int>> cells;
+    };
+
+    bool is_diamond_cell(int row, int column) const;
+    std::vector<DiamondLine> matching_diamond_lines(char symbol, int length) const;
+
 public:
     DiamondBoard();
     bool update_board(const bgf::Move<char> &move) override;
     bool is_win(const bgf::Player<char> &player) const override;
+    bool is_lose(const bgf::Player<char> &player) const override { return false; }
     bool is_draw(const bgf::Player<char> &player) const override;
     std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
 };
 
 class FourByFourBoard : public bgf::Board<char>
 {
+private:
+    bool is_orthogonally_adjacent(
+        int fromRow, int fromColumn, int toRow, int toColumn) const;
+    bool has_three_in_a_row(char symbol) const;
+
 public:
     FourByFourBoard();
     bool update_board(const bgf::Move<char> &move) override;
     bool is_win(const bgf::Player<char> &player) const override;
+    bool is_lose(const bgf::Player<char> &player) const override { return false; }
     bool is_draw(const bgf::Player<char> &player) const override;
     std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
 };
 
 class PyramidBoard : public bgf::Board<char>
 {
+private:
+    bool is_pyramid_cell(int row, int column) const;
+
 public:
     PyramidBoard();
     bool update_board(const bgf::Move<char> &move) override;
     bool is_win(const bgf::Player<char> &player) const override;
+    bool is_lose(const bgf::Player<char> &player) const override { return false; }
     bool is_draw(const bgf::Player<char> &player) const override;
     std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
 };
@@ -105,6 +132,7 @@ public:
     NumericalBoard();
     bool update_board(const bgf::Move<int> &move) override;
     bool is_win(const bgf::Player<int> &player) const override;
+    bool is_lose(const bgf::Player<int> &player) const override;
     bool is_draw(const bgf::Player<int> &player) const override;
     std::vector<bgf::Move<int>> get_valid_moves(int symbol) const override;
 };
@@ -115,6 +143,7 @@ public:
     ObstacleBoard();
     bool update_board(const bgf::Move<char> &move) override;
     bool is_win(const bgf::Player<char> &player) const override;
+    bool is_lose(const bgf::Player<char> &player) const override;
     bool is_draw(const bgf::Player<char> &player) const override;
     std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
 };
@@ -125,6 +154,7 @@ public:
     InfinityBoard();
     bool update_board(const bgf::Move<char> &move) override;
     bool is_win(const bgf::Player<char> &player) const override;
+    bool is_lose(const bgf::Player<char> &player) const override;
     bool is_draw(const bgf::Player<char> &player) const override;
     std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
 };
@@ -135,6 +165,7 @@ public:
     UltimateBoard();
     bool update_board(const bgf::Move<char> &move) override;
     bool is_win(const bgf::Player<char> &player) const override;
+    bool is_lose(const bgf::Player<char> &player) const override;
     bool is_draw(const bgf::Player<char> &player) const override;
     std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
 };
@@ -148,6 +179,7 @@ public:
     MemoryBoard();
     bool update_board(const bgf::Move<char> &move) override;
     bool is_win(const bgf::Player<char> &player) const override;
+    bool is_lose(const bgf::Player<char> &player) const override { return false; }
     bool is_draw(const bgf::Player<char> &player) const override;
     std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
     std::vector<std::vector<char>> get_display_matrix() const override;

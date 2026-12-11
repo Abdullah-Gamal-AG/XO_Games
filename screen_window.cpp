@@ -43,8 +43,8 @@ const std::array<GameWindow::GameSpec, 14> GameSpecs = {{
     {"Four in a Row", 6, 7, 4},
     {"5x5 Tic-Tac-Toe", 5, 5, 3},
     {"Word Tic-Tac-Toe", 3, 3, 3},
-    {"Misere", 3, 3, 3},
-    {"Diamond", 5, 5, 3},
+    {"Misere Tic-Tac-Toe", 3, 3, 3},
+    {"Diamond Tic-Tac-Toe", 5, 5, 3},
     {"4x4 Tic-Tac-Toe", 4, 4, 3},
     {"Pyramid", 3, 5, 3},
     {"Numerical Tic-Tac-Toe", 3, 3, 3},
@@ -168,6 +168,7 @@ void GameWindow::renderBoard()
     const ImVec2 origin = ImGui::GetCursorPos();
     const std::vector<std::pair<int, int>> validMoves = legalMoves();
     const bool fourInARow = selectedGame_ == 2;
+    const bool fourByFour = selectedGame_ == 7;
     const bool isMemoryGame = selectedGame_ == 13;
     const bool humanTurn = matchStarted_ && !matchFinished_ &&
                            playerTypes_[currentPlayer_] == 0;
@@ -209,12 +210,22 @@ void GameWindow::renderBoard()
             }
             const bool isLegal = std::find(
                 validMoves.begin(), validMoves.end(), std::make_pair(row, column)) != validMoves.end();
-            const bool canClick = humanTurn && !blocked && cell == ' ' &&
-                                  (fourInARow ? landingRow >= 0
-                                              : isPlayable(row, column) && isLegal);
+            const char activeMark = currentPlayer_ == 0 ? 'X' : 'O';
+            const bool isSelectedPiece =
+                fourByFour && selectedPiece_ == std::make_pair(row, column);
+            const bool canClick =
+                humanTurn && !blocked &&
+                (fourInARow
+                     ? cell == ' ' && landingRow >= 0
+                     : fourByFour
+                           ? isPlayable(row, column) &&
+                                 (isLegal || cell == activeMark)
+                           : cell == ' ' && isPlayable(row, column) && isLegal);
             const ImVec4 baseColor = blocked
                                          ? BlockedColor
-                                         : (isWinningCell ? WinColor : CellColor);
+                                         : (isWinningCell
+                                                ? WinColor
+                                                : (isSelectedPiece ? AccentColor : CellColor));
             const ImVec4 hoverColor = canClick ? HoverColor : baseColor;
             const ImVec4 activeColor = canClick ? AccentColor : baseColor;
 
@@ -331,6 +342,10 @@ void GameWindow::renderControlMenu(float width, float height)
     const float lineHeight = ImGui::GetTextLineHeightWithSpacing();
     const float controlsHeight =
         lineHeight * 5.0f +
+        (selectedGame_ == 5 ? lineHeight * 2.0f
+                            : ((selectedGame_ == 6 || selectedGame_ == 7)
+                                   ? lineHeight * 3.0f
+                                   : 0.0f)) +
         ImGui::GetFrameHeight() * 2.0f +
         style.ItemSpacing.y * 9.0f +
         48.0f * DpiScale;
@@ -381,6 +396,18 @@ void GameWindow::renderControlMenu(float width, float height)
 
     ImGui::Spacing();
     ImGui::TextWrapped("%s", GameSpecs[static_cast<std::size_t>(selectedGame_)].name);
+    if (selectedGame_ == 5)
+        ImGui::TextWrapped(
+            "Avoid making three marks in any row, column, or diagonal. The player who "
+            "completes a line loses; a full board with no line is a draw.");
+    else if (selectedGame_ == 6)
+        ImGui::TextWrapped(
+            "Win with a line of 3 and a line of 4 in different directions that share "
+            "one mark.");
+    else if (selectedGame_ == 7)
+        ImGui::TextWrapped(
+            "Move a token to an adjacent empty square horizontally or vertically. "
+            "No diagonal moves or jumps; align 3 in a row, column, or diagonal.");
     if (matchStarted_ && !matchFinished_)
         ImGui::TextDisabled("Match in progress");
     else if (matchFinished_)
@@ -408,6 +435,7 @@ void GameWindow::resetBoard(bool startMatch)
     winningCells_.assign(spec.rows, std::vector<bool>(spec.columns, false));
     memoryRevealUntil_.assign(spec.rows, std::vector<double>(spec.columns, 0.0));
     availableNumbers_ = {1, 2, 3, 4, 5, 6, 7, 8, 9};
+    selectedPiece_ = {-1, -1};
     currentPlayer_ = 0;
     matchStarted_ = startMatch;
     matchFinished_ = false;
@@ -422,6 +450,11 @@ void GameWindow::resetBoard(bool startMatch)
         board_[2][4] = '#';
         board_[4][2] = '#';
         board_[4][5] = '#';
+    }
+    else if (selectedGame_ == 7)
+    {
+        board_[0] = {'O', 'X', 'O', 'X'};
+        board_[3] = {'X', 'O', 'X', 'O'};
     }
 }
 
@@ -446,6 +479,19 @@ std::vector<std::pair<int, int>> GameWindow::legalMoves() const
     std::vector<std::pair<int, int>> moves;
     if (!matchStarted_ || matchFinished_)
         return moves;
+
+    if (selectedGame_ == 7)
+    {
+        if (selectedPiece_.first < 0 || selectedPiece_.second < 0)
+            return moves;
+
+        for (const FourByFourMove &move : fourByFourMoves(currentPlayer_))
+        {
+            if (move.origin == selectedPiece_)
+                moves.push_back(move.destination);
+        }
+        return moves;
+    }
 
     const GameSpec &spec = gameSpec(selectedGame_);
     if (selectedGame_ == 2)
@@ -475,6 +521,38 @@ std::vector<std::pair<int, int>> GameWindow::legalMoves() const
     return moves;
 }
 
+std::vector<GameWindow::FourByFourMove> GameWindow::fourByFourMoves(int player) const
+{
+    constexpr std::array<std::pair<int, int>, 4> directions = {{
+        {-1, 0}, {1, 0}, {0, -1}, {0, 1}}};
+    const char mark = player == 0 ? 'X' : 'O';
+    std::vector<FourByFourMove> moves;
+
+    for (int row = 0; row < 4; ++row)
+    {
+        for (int column = 0; column < 4; ++column)
+        {
+            if (board_[row][column] != mark)
+                continue;
+
+            for (const auto &direction : directions)
+            {
+                const int destinationRow = row + direction.first;
+                const int destinationColumn = column + direction.second;
+                if (destinationRow >= 0 && destinationRow < 4 &&
+                    destinationColumn >= 0 && destinationColumn < 4 &&
+                    board_[destinationRow][destinationColumn] == ' ')
+                {
+                    moves.push_back({
+                        {row, column},
+                        {destinationRow, destinationColumn}});
+                }
+            }
+        }
+    }
+    return moves;
+}
+
 bool GameWindow::submitMove(int row, int column)
 {
     if (!matchStarted_ || matchFinished_ || playerTypes_[currentPlayer_] != 0)
@@ -490,6 +568,62 @@ bool GameWindow::submitMove(int row, int column)
                 break;
             }
         }
+    }
+
+    if (selectedGame_ == 7)
+    {
+        if (!isPlayable(row, column))
+            return false;
+
+        const char mark = currentPlayer_ == 0 ? 'X' : 'O';
+        if (board_[row][column] == mark)
+        {
+            selectedPiece_ = {row, column};
+            status_ = currentPlayer_ == 0
+                          ? "Player 1 (X): choose an adjacent empty square"
+                          : "Player 2 (O): choose an adjacent empty square";
+            return true;
+        }
+
+        if (selectedPiece_.first < 0 || selectedPiece_.second < 0 ||
+            board_[row][column] != ' ')
+            return false;
+
+        const auto moves = fourByFourMoves(currentPlayer_);
+        const auto move = std::find_if(
+            moves.begin(), moves.end(),
+            [this, row, column](const FourByFourMove &candidate)
+            {
+                return candidate.origin == selectedPiece_ &&
+                       candidate.destination == std::make_pair(row, column);
+            });
+        if (move == moves.end())
+            return false;
+
+        board_[selectedPiece_.first][selectedPiece_.second] = ' ';
+        board_[row][column] = mark;
+        selectedPiece_ = {-1, -1};
+
+        const auto winningLine = findWinningLine(row, column, mark);
+        if (!winningLine.empty())
+        {
+            for (const auto &cell : winningLine)
+                winningCells_[cell.first][cell.second] = true;
+            status_ = currentPlayer_ == 0 ? "Player 1 (X) wins!" : "Player 2 (O) wins!";
+            matchFinished_ = true;
+            return true;
+        }
+
+        currentPlayer_ = 1 - currentPlayer_;
+        status_ = currentPlayer_ == 0
+                      ? "Player 1's turn (X)"
+                      : "Player 2's turn (O)";
+        if (fourByFourMoves(currentPlayer_).empty())
+        {
+            matchFinished_ = true;
+            status_ = "It's a draw!";
+        }
+        return true;
     }
 
     if (!isPlayable(row, column) || board_[row][column] != ' ')
@@ -517,10 +651,18 @@ bool GameWindow::submitMove(int row, int column)
         for (const auto &cell : winningLine)
             winningCells_[cell.first][cell.second] = true;
 
-        const int winner = selectedGame_ == 5 ? 1 - currentPlayer_ : currentPlayer_;
-        status_ = winner == 0 ? "Player 1 (X) wins!" : "Player 2 (O) wins!";
         if (selectedGame_ == 5)
-            status_ += " (Misere)";
+        {
+            const int winner = 1 - currentPlayer_;
+            status_ = currentPlayer_ == 0
+                          ? "Player 1 (X) loses by completing a line! "
+                          : "Player 2 (O) loses by completing a line! ";
+            status_ += winner == 0 ? "Player 1 (X) wins!" : "Player 2 (O) wins!";
+        }
+        else
+        {
+            status_ = currentPlayer_ == 0 ? "Player 1 (X) wins!" : "Player 2 (O) wins!";
+        }
         matchFinished_ = true;
         return true;
     }
@@ -546,6 +688,84 @@ std::vector<std::pair<int, int>> GameWindow::findWinningLine(
     const GameSpec &spec = gameSpec(selectedGame_);
     constexpr std::array<std::pair<int, int>, 4> directions = {{
         {0, 1}, {1, 0}, {1, 1}, {1, -1}}};
+
+    if (selectedGame_ == 6)
+    {
+        struct CandidateLine
+        {
+            std::size_t direction;
+            int length;
+            std::vector<std::pair<int, int>> cells;
+        };
+        std::vector<CandidateLine> lines;
+
+        for (int length : {3, 4})
+        {
+            for (std::size_t directionIndex = 0;
+                 directionIndex < directions.size(); ++directionIndex)
+            {
+                for (int offset = -(length - 1); offset <= 0; ++offset)
+                {
+                    CandidateLine line{directionIndex, length, {}};
+                    bool matches = true;
+                    bool includesMove = false;
+                    for (int index = 0; index < length; ++index)
+                    {
+                        const int cellRow =
+                            row + (offset + index) * directions[directionIndex].first;
+                        const int cellColumn =
+                            column + (offset + index) * directions[directionIndex].second;
+                        if (!isPlayable(cellRow, cellColumn) ||
+                            board_[cellRow][cellColumn] != mark)
+                        {
+                            matches = false;
+                            break;
+                        }
+                        includesMove = includesMove ||
+                                       (cellRow == row && cellColumn == column);
+                        line.cells.emplace_back(cellRow, cellColumn);
+                    }
+                    if (matches && includesMove)
+                        lines.push_back(std::move(line));
+                }
+            }
+        }
+
+        for (const CandidateLine &threeMarkLine : lines)
+        {
+            if (threeMarkLine.length != 3)
+                continue;
+            for (const CandidateLine &fourMarkLine : lines)
+            {
+                if (fourMarkLine.length != 4 ||
+                    threeMarkLine.direction == fourMarkLine.direction)
+                    continue;
+
+                const bool linesIntersect = std::any_of(
+                    threeMarkLine.cells.begin(), threeMarkLine.cells.end(),
+                    [&fourMarkLine](const auto &cell)
+                    {
+                        return std::find(
+                                   fourMarkLine.cells.begin(),
+                                   fourMarkLine.cells.end(),
+                                   cell) != fourMarkLine.cells.end();
+                    });
+                if (!linesIntersect)
+                    continue;
+
+                std::vector<std::pair<int, int>> winningCells =
+                    threeMarkLine.cells;
+                for (const auto &cell : fourMarkLine.cells)
+                {
+                    if (std::find(winningCells.begin(), winningCells.end(), cell) ==
+                        winningCells.end())
+                        winningCells.push_back(cell);
+                }
+                return winningCells;
+            }
+        }
+        return {};
+    }
 
     for (const auto &direction : directions)
     {
@@ -609,6 +829,41 @@ bool GameWindow::wouldWin(int row, int column, char mark)
 
 std::pair<int, int> GameWindow::chooseAiMove()
 {
+    if (selectedGame_ == 7)
+    {
+        const auto pieceMoves = fourByFourMoves(currentPlayer_);
+        if (pieceMoves.empty())
+            return {-1, -1};
+
+        const char ownMark = currentPlayer_ == 0 ? 'X' : 'O';
+        if (playerTypes_[currentPlayer_] == 2)
+        {
+            for (const FourByFourMove &move : pieceMoves)
+            {
+                board_[move.origin.first][move.origin.second] = ' ';
+                board_[move.destination.first][move.destination.second] = ownMark;
+                const bool wins = !findWinningLine(
+                                       move.destination.first,
+                                       move.destination.second,
+                                       ownMark)
+                                       .empty();
+                board_[move.destination.first][move.destination.second] = ' ';
+                board_[move.origin.first][move.origin.second] = ownMark;
+                if (wins)
+                {
+                    selectedPiece_ = move.origin;
+                    return move.destination;
+                }
+            }
+        }
+
+        std::uniform_int_distribution<std::size_t> distribution(
+            0, pieceMoves.size() - 1);
+        const FourByFourMove &move = pieceMoves[distribution(random_)];
+        selectedPiece_ = move.origin;
+        return move.destination;
+    }
+
     const auto moves = legalMoves();
     if (moves.empty())
         return {-1, -1};

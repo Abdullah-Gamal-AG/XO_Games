@@ -19,6 +19,12 @@ public:
     void render();
 
 private:
+    struct FourByFourMove
+    {
+        std::pair<int, int> origin;
+        std::pair<int, int> destination;
+    };
+
     static const GameSpec &gameSpec(int index);
 
     void renderGameArea(float width);
@@ -28,6 +34,7 @@ private:
     void resetBoard(bool startMatch);
     bool isPlayable(int row, int column) const;
     std::vector<std::pair<int, int>> legalMoves() const;
+    std::vector<FourByFourMove> fourByFourMoves(int player) const;
     bool submitMove(int row, int column);
     std::vector<std::pair<int, int>> findWinningLine(
         int row, int column, char mark) const;
@@ -41,6 +48,7 @@ private:
     std::vector<std::vector<bool>> winningCells_;
     std::vector<std::vector<double>> memoryRevealUntil_;
     std::vector<int> availableNumbers_;
+    std::pair<int, int> selectedPiece_{-1, -1};
     int currentPlayer_ = 0;
     bool matchStarted_ = false;
     bool matchFinished_ = false;
