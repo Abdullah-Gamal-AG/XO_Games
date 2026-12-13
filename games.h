@@ -3,6 +3,9 @@
 #include "BoardGame_Framework.h"
 
 #include <vector>
+#include <unordered_set>
+#include <string>
+// #include <stack>
 
 class NormalXOBoard : public bgf::Board<char>
 {
@@ -18,13 +21,20 @@ public:
 
 class SUSBoard : public bgf::Board<char>
 {
+private:
+    int s_score = 0;
+    int u_score = 0;
+    // std::stack<int> points_record;
+    
 public:
     SUSBoard();
     bool update_board(const bgf::Move<char> &move) override;
     bool is_win(const bgf::Player<char> &player) const override;
-    bool is_lose(const bgf::Player<char> &player) const override { return false; }
+    bool is_lose(const bgf::Player<char> &player) const override;
     bool is_draw(const bgf::Player<char> &player) const override;
     std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
+    // std::unique_ptr<bgf::Board<char>> clone() const override;
+    // bool undo_move(const bgf::Move<char>& move) override;
 };
 
 class FourInARowBoard : public bgf::Board<char>
@@ -40,17 +50,24 @@ public:
 
 class FiveByFiveBoard : public bgf::Board<char>
 {
+private:
+    int X_score = 0;
+    int O_score = 0;
+    
 public:
     FiveByFiveBoard();
     bool update_board(const bgf::Move<char> &move) override;
     bool is_win(const bgf::Player<char> &player) const override;
-    bool is_lose(const bgf::Player<char> &player) const override { return false; }
+    bool is_lose(const bgf::Player<char> &player) const override;
     bool is_draw(const bgf::Player<char> &player) const override;
     std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
 };
 
 class WordBoard : public bgf::Board<char>
 {
+private:
+    std::unordered_set<std::string> dictionary;
+    
 public:
     WordBoard();
     bool update_board(const bgf::Move<char> &move) override;

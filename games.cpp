@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <fstream>
 
 namespace
 {
@@ -64,6 +65,294 @@ std::vector<bgf::Move<char>> NormalXOBoard::get_valid_moves(char symbol) const
     return empty_cell_moves(*this, symbol, BLANK);
 }
 
+SUSBoard::SUSBoard() : bgf::Board<char>(3, 3, BLANK) {}
+bool SUSBoard::update_board(const bgf::Move<char> &move)
+{
+    int x = move.get_x();
+    int y = move.get_y();
+    int points = 0;
+    char s = move.get_symbol();
+
+    if (!in_bounds(x, y) || board[x][y] != BLANK)
+    {
+        return false;
+    }
+
+    board[x][y] = s;
+    ++n_moves;
+
+    if (board[x][0] == 'S' && board[x][1] == 'U' && board[x][2] == 'S')
+        points++;
+    if (board[0][y] == 'S' && board[1][y] == 'U' && board[2][y] == 'S')
+        points++;
+    if (x == y && board[0][0] == 'S' && board[1][1] == 'U' && board[2][2] == 'S')
+        points++;
+    if ((x + y) == 2 && board[0][2] == 'S' && board[1][1] == 'U' && board[2][0] == 'S')
+        points++;
+    if (s == 'S')
+        s_score += points;
+    else
+        u_score += points;
+
+    // points_record.push(points);
+    return true;
+}
+bool SUSBoard::is_win(const bgf::Player<char> &player) const
+{
+    if (n_moves != 9)
+        return false;
+
+    return player.get_symbol() == 'U' ? u_score > s_score : s_score > u_score;
+}
+bool SUSBoard::is_lose(const bgf::Player<char> &player) const
+{
+    if (n_moves != 9)
+        return false;
+
+    return player.get_symbol() == 'S' ? u_score > s_score : s_score > u_score;
+}
+bool SUSBoard::is_draw(const bgf::Player<char> &player) const
+{
+    return n_moves == 9 && s_score == u_score;
+}
+std::vector<bgf::Move<char>> SUSBoard::get_valid_moves(char symbol) const
+{
+    return empty_cell_moves(*this, symbol, BLANK);
+}
+
+// bool SUSBoard::undo_move(const bgf::Move<char> &move)
+// {
+//     int x = move.get_x();
+//     int y = move.get_y();
+//     char s = move.get_symbol();
+
+//     if (!in_bounds(x, y) || board[x][y] != s || points_record.empty())
+//         return false;
+
+//     int points = points_record.top();
+
+//     if (s == 'S')
+//         s_score -= points;
+//     else
+//         u_score -= points;
+
+//     --n_moves;
+//     board[x][y] = BLANK;
+//     points_record.pop();
+
+//     return true;
+// }
+// std::unique_ptr<bgf::Board<char>> SUSBoard::clone() const
+// {
+//     return std::make_unique<SUSBoard>(*this);
+// }
+
+FourInARowBoard::FourInARowBoard() : bgf::Board<char>(6, 7, BLANK) {}
+bool FourInARowBoard::update_board(const bgf::Move<char> &move)
+{
+    int y = move.get_y();
+    char s = move.get_symbol();
+
+    if (y < 0 || y >= columns)
+        return false;
+
+    for (int x = rows - 1; x >= 0; x--)
+    {
+        if (board[x][y] == BLANK)
+        {
+            board[x][y] = s;
+            ++n_moves;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool FourInARowBoard::is_win(const bgf::Player<char> &player) const
+{
+    char s = player.get_symbol();
+
+    for (int x = 0; x < 6; x++)
+    {
+        for (int y = 0; y <= 3; y++)
+        {
+            if (board[x][y] == s && board[x][y + 1] == s && board[x][y + 2] == s && board[x][y + 3] == s)
+                return true;
+        }
+    }
+    for (int x = 0; x < 3; x++)
+    {
+        for (int y = 0; y <= 6; y++)
+        {
+            if (board[x][y] == s && board[x + 1][y] == s && board[x + 2][y] == s && board[x + 3][y] == s)
+                return true;
+        }
+    }
+    for (int x = 0; x < 3; x++)
+    {
+        for (int y = 0; y <= 3; y++)
+        {
+            if (board[x][y] == s && board[x + 1][y + 1] == s && board[x + 2][y + 2] == s && board[x + 3][y + 3] == s)
+                return true;
+        }
+    }
+    for (int x = 0; x < 3; x++)
+    {
+        for (int y = 6; y >= 3; y--)
+        {
+            if (board[x][y] == s && board[x + 1][y - 1] == s && board[x + 2][y - 2] == s && board[x + 3][y - 3] == s)
+                return true;
+        }
+    }
+    return false;
+}
+bool FourInARowBoard::is_draw(const bgf::Player<char> &player) const
+{
+    return n_moves == 42 && !is_win(player);
+}
+std::vector<bgf::Move<char>> FourInARowBoard::get_valid_moves(char symbol) const
+{
+    std::vector<bgf::Move<char>> moves;
+    moves.reserve(columns); // can only place a symbol in a column in the most-bottom cell of this column => at most 7 moves
+
+    for (int y = 0; y < columns; ++y)
+    {
+        if (board[0][y] == BLANK)
+            moves.emplace_back(0, y, symbol);
+    }
+    return moves;
+}
+FiveByFiveBoard::FiveByFiveBoard() : bgf::Board<char>(5, 5, BLANK) {}
+bool FiveByFiveBoard::update_board(const bgf::Move<char> &move)
+{
+    int x = move.get_x();
+    int y = move.get_y();
+    int points = 0;
+    char s = move.get_symbol();
+
+    if (n_moves >= 24 || !in_bounds(x, y) || board[x][y] != BLANK)
+        return false;
+
+    board[x][y] = s;
+    ++n_moves;
+
+    for (int x = 0; x < 5; x++)
+    {
+        for (int y = 0; y < 5; y++)
+        {
+            if (y + 2 < columns && board[x][y] == s && board[x][y + 1] == s && board[x][y + 2] == s)
+                points++;
+            if (x + 2 < rows && board[x][y] == s && board[x + 1][y] == s && board[x + 2][y] == s)
+                points++;
+            if (x + 2 < rows && y + 2 < columns && board[x][y] == s && board[x + 1][y + 1] == s && board[x + 2][y + 2] == s)
+                points++;
+            if (x + 2 < rows && y - 2 >= 0 && board[x][y] == s && board[x + 1][y - 1] == s && board[x + 2][y - 2] == s)
+                points++;
+        }
+    }
+    if (s == 'X')
+        X_score = points;
+    else
+        O_score = points;
+
+    return true;
+}
+bool FiveByFiveBoard::is_win(const bgf::Player<char> &player) const
+{
+    if (n_moves != 24)
+        return false;
+
+    return player.get_symbol() == 'X' ? X_score > O_score : O_score > X_score;
+}
+bool FiveByFiveBoard::is_lose(const bgf::Player<char> &player) const
+{
+    if (n_moves != 24)
+        return false;
+
+    return player.get_symbol() == 'O' ? X_score > O_score : O_score > X_score;
+}
+bool FiveByFiveBoard::is_draw(const bgf::Player<char> &player) const
+{
+    return n_moves == 24 && X_score == O_score;
+}
+std::vector<bgf::Move<char>> FiveByFiveBoard::get_valid_moves(char symbol) const
+{
+    if (n_moves >= 24)
+        return {};
+
+    return empty_cell_moves(*this, symbol, BLANK);
+}
+
+WordBoard::WordBoard() : bgf::Board<char>(3, 3, BLANK)
+{
+    std::ifstream file("dic.txt");
+
+    if (!file)
+        throw std::runtime_error("Cannot open dic.txt");
+
+    std::string word;
+    while (file >> word)
+    {
+        dictionary.insert(word);
+    }
+}
+bool WordBoard::update_board(const bgf::Move<char> &move)
+{
+    int x = move.get_x();
+    int y = move.get_y();
+    char s = move.get_symbol();
+
+    if (!in_bounds(x, y) || board[x][y] != BLANK)
+        return false;
+    if (!std::isalpha(static_cast<unsigned char>(s)))
+        return false;
+
+    s = static_cast<char>(std::toupper(static_cast<unsigned char>(s)));
+
+    board[x][y] = s;
+    ++n_moves;
+    return true;
+}
+bool WordBoard::is_win(const bgf::Player<char> &player) const
+{
+    for (int i = 0; i < 3; i++)
+    {
+        std::string row{board[i][0], board[i][1], board[i][2]};
+        std::string column{board[0][i], board[1][i], board[2][i]};
+
+        if (dictionary.count(row) || dictionary.count(column))
+            return true;
+    }
+
+    std::string diagonal{board[0][0], board[1][1], board[2][2]};
+    std::string anti_diagonal{board[0][2], board[1][1], board[2][0]};
+
+    return dictionary.count(diagonal) || dictionary.count(anti_diagonal);
+}
+bool WordBoard::is_draw(const bgf::Player<char> &player) const
+{
+    return n_moves == 9 && !is_win(player);
+}
+std::vector<bgf::Move<char>> WordBoard::get_valid_moves(char symbol) const
+{
+    std::vector<bgf::Move<char>> moves;
+    moves.reserve((9 - n_moves) * 26);
+
+    for (int x = 0; x < rows; ++x)
+    {
+        for (int y = 0; y < columns; ++y)
+        {
+            if (board[x][y] == BLANK)
+            {
+                for (char letter = 'A'; letter <= 'Z'; ++letter)
+                    moves.emplace_back(x, y, letter);
+            }
+        }
+    }
+
+    return moves;
+}
+
 MisereBoard::MisereBoard() : bgf::Board<char>(3, 3, BLANK) {}
 bool MisereBoard::update_board(const bgf::Move<char> &move)
 {
@@ -117,8 +406,7 @@ bool DiamondBoard::is_diamond_cell(int row, int column) const
 std::vector<DiamondBoard::DiamondLine> DiamondBoard::matching_diamond_lines(
     char symbol, int length) const
 {
-    constexpr std::array<std::pair<int, int>, 4> directions = {{
-        {0, 1}, {1, 0}, {1, 1}, {1, -1}}};
+    constexpr std::array<std::pair<int, int>, 4> directions = {{{0, 1}, {1, 0}, {1, 1}, {1, -1}}};
     std::vector<DiamondLine> lines;
 
     for (int row = 0; row < rows; ++row)
@@ -251,8 +539,7 @@ bool FourByFourBoard::update_board(const bgf::Move<char> &move)
 
 bool FourByFourBoard::has_three_in_a_row(char symbol) const
 {
-    constexpr std::array<std::pair<int, int>, 4> directions = {{
-        {0, 1}, {1, 0}, {1, 1}, {1, -1}}};
+    constexpr std::array<std::pair<int, int>, 4> directions = {{{0, 1}, {1, 0}, {1, 1}, {1, -1}}};
 
     for (int row = 0; row < rows; ++row)
     {
@@ -293,8 +580,7 @@ bool FourByFourBoard::is_draw(const bgf::Player<char> &player) const
 
 std::vector<bgf::Move<char>> FourByFourBoard::get_valid_moves(char symbol) const
 {
-    constexpr std::array<std::pair<int, int>, 4> directions = {{
-        {-1, 0}, {1, 0}, {0, -1}, {0, 1}}};
+    constexpr std::array<std::pair<int, int>, 4> directions = {{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}};
     std::vector<bgf::Move<char>> moves;
 
     for (int row = 0; row < rows; ++row)
@@ -342,8 +628,7 @@ bool PyramidBoard::update_board(const bgf::Move<char> &move)
 
 bool PyramidBoard::is_win(const bgf::Player<char> &player) const
 {
-    constexpr std::array<std::pair<int, int>, 4> directions = {{
-        {0, 1}, {1, 0}, {1, 1}, {1, -1}}};
+    constexpr std::array<std::pair<int, int>, 4> directions = {{{0, 1}, {1, 0}, {1, 1}, {1, -1}}};
     const char symbol = player.get_symbol();
 
     for (int row = 0; row < rows; ++row)
