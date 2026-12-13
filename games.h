@@ -5,7 +5,6 @@
 #include <vector>
 #include <unordered_set>
 #include <string>
-// #include <stack>
 
 class NormalXOBoard : public bgf::Board<char>
 {
@@ -24,8 +23,7 @@ class SUSBoard : public bgf::Board<char>
 private:
     int s_score = 0;
     int u_score = 0;
-    // std::stack<int> points_record;
-    
+
 public:
     SUSBoard();
     bool update_board(const bgf::Move<char> &move) override;
@@ -33,8 +31,15 @@ public:
     bool is_lose(const bgf::Player<char> &player) const override;
     bool is_draw(const bgf::Player<char> &player) const override;
     std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
-    // std::unique_ptr<bgf::Board<char>> clone() const override;
-    // bool undo_move(const bgf::Move<char>& move) override;
+};
+class SUSSmartPlayer : public bgf::Player<char>
+{
+private:
+    int minimax(const SUSBoard &board, bool myTurn) const;
+
+public:
+    SUSSmartPlayer(const std::string &name, char symbol);
+    std::optional<bgf::Move<char>> choose_move() override;
 };
 
 class FourInARowBoard : public bgf::Board<char>
@@ -47,13 +52,26 @@ public:
     bool is_draw(const bgf::Player<char> &player) const override;
     std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
 };
+class FourInARowSmartPlayer : public bgf::Player<char>
+{
+private:
+    int evaluate_board(const FourInARowBoard &board) const;
+    int minimax(const FourInARowBoard &board,
+                int depth, bool myTurn,
+                int alpha, int beta) const;
+
+public:
+    FourInARowSmartPlayer(const std::string &name, char symbol);
+    std::optional<bgf::Move<char>> choose_move() override;
+};
 
 class FiveByFiveBoard : public bgf::Board<char>
 {
 private:
     int X_score = 0;
     int O_score = 0;
-    
+    friend class FiveByFiveSmartPlayer;
+
 public:
     FiveByFiveBoard();
     bool update_board(const bgf::Move<char> &move) override;
@@ -62,12 +80,23 @@ public:
     bool is_draw(const bgf::Player<char> &player) const override;
     std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
 };
+class FiveByFiveSmartPlayer : public bgf::Player<char>
+{
+private:
+    int minimax(const FiveByFiveBoard &b, int depth, bool myTurn) const;
+
+public:
+    FiveByFiveSmartPlayer(const std::string &name, char symbol)
+        : bgf::Player<char>(name, symbol, bgf::PlayerType::AI) {}
+    std::optional<bgf::Move<char>> choose_move() override;
+};
 
 class WordBoard : public bgf::Board<char>
 {
 private:
     std::unordered_set<std::string> dictionary;
-    
+    friend class WordSmartPlayer;
+
 public:
     WordBoard();
     bool update_board(const bgf::Move<char> &move) override;
@@ -75,6 +104,16 @@ public:
     bool is_lose(const bgf::Player<char> &player) const override { return false; }
     bool is_draw(const bgf::Player<char> &player) const override;
     std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
+};
+class WordSmartPlayer : public bgf::Player<char>
+{
+private:
+    int minimax(WordBoard &b, int depth, bool myTurn) const;
+
+public:
+    WordSmartPlayer(const std::string &name, char symbol)
+        : bgf::Player<char>(name, symbol, bgf::PlayerType::AI) {}
+    std::optional<bgf::Move<char>> choose_move() override;
 };
 
 class MisereBoard : public bgf::Board<char>

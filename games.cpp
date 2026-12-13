@@ -73,6 +73,9 @@ bool SUSBoard::update_board(const bgf::Move<char> &move)
     int points = 0;
     char s = move.get_symbol();
 
+    if (s != 'S' && s != 'U')
+        return false;
+
     if (!in_bounds(x, y) || board[x][y] != BLANK)
     {
         return false;
@@ -94,7 +97,6 @@ bool SUSBoard::update_board(const bgf::Move<char> &move)
     else
         u_score += points;
 
-    // points_record.push(points);
     return true;
 }
 bool SUSBoard::is_win(const bgf::Player<char> &player) const
@@ -120,38 +122,80 @@ std::vector<bgf::Move<char>> SUSBoard::get_valid_moves(char symbol) const
     return empty_cell_moves(*this, symbol, BLANK);
 }
 
-// bool SUSBoard::undo_move(const bgf::Move<char> &move)
-// {
-//     int x = move.get_x();
-//     int y = move.get_y();
-//     char s = move.get_symbol();
+SUSSmartPlayer::SUSSmartPlayer(const std::string &name, char symbol)
+    : bgf::Player<char>(name, symbol, bgf::PlayerType::AI) {}
 
-//     if (!in_bounds(x, y) || board[x][y] != s || points_record.empty())
-//         return false;
+int SUSSmartPlayer::minimax(const SUSBoard &board, bool myTurn) const
+{
+    if (board.is_win(*this))
+        return 1;
+    if (board.is_lose(*this))
+        return -1;
+    if (board.is_draw(*this))
+        return 0;
 
-//     int points = points_record.top();
+    char opponent = get_symbol() == 'S' ? 'U' : 'S';
+    char current = myTurn ? get_symbol() : opponent;
 
-//     if (s == 'S')
-//         s_score -= points;
-//     else
-//         u_score -= points;
+    int best = myTurn ? -1 : 1;
 
-//     --n_moves;
-//     board[x][y] = BLANK;
-//     points_record.pop();
+    for (const auto &move : board.get_valid_moves(current))
+    {
+        SUSBoard next = board;
+        next.update_board(move);
 
-//     return true;
-// }
-// std::unique_ptr<bgf::Board<char>> SUSBoard::clone() const
-// {
-//     return std::make_unique<SUSBoard>(*this);
-// }
+        int score = minimax(next, !myTurn);
+
+        if (myTurn && score > best)
+            best = score;
+        if (!myTurn && score < best)
+            best = score;
+
+        if (myTurn && best == 1)
+            break;
+        if (!myTurn && best == -1)
+            break;
+    }
+    return best;
+}
+std::optional<bgf::Move<char>> SUSSmartPlayer::choose_move()
+{
+    const auto *board =
+        dynamic_cast<const SUSBoard *>(get_board_ptr());
+
+    if (!board || board->game_is_over(*this))
+        return std::nullopt;
+
+    int best = -2;
+    std::optional<bgf::Move<char>> choice;
+
+    for (const auto &move : board->get_valid_moves(get_symbol()))
+    {
+        SUSBoard next = *board;
+        next.update_board(move);
+
+        int score = minimax(next, false);
+
+        if (score > best)
+        {
+            best = score;
+            choice = move;
+        }
+
+        if (best == 1)
+            break;
+    }
+    return choice;
+}
 
 FourInARowBoard::FourInARowBoard() : bgf::Board<char>(6, 7, BLANK) {}
 bool FourInARowBoard::update_board(const bgf::Move<char> &move)
 {
     int y = move.get_y();
     char s = move.get_symbol();
+
+    if (s != 'X' && s != 'O')
+        return false;
 
     if (y < 0 || y >= columns)
         return false;
@@ -222,6 +266,108 @@ std::vector<bgf::Move<char>> FourInARowBoard::get_valid_moves(char symbol) const
     }
     return moves;
 }
+FourInARowSmartPlayer::FourInARowSmartPlayer(const std::string &name, char symbol)
+    : bgf::Player<char>(name, symbol, bgf::PlayerType::AI) {}
+
+int FourInARowSmartPlayer::evaluate_board(
+    const FourInARowBoard &board) const
+{
+    int score = 0;
+    int weights[] = {0, 1, 10, 100, 1000};
+    int directions[][2] = {{0, 1}, {1, 0}, {1, 1}, {1, -1}};
+
+    for (int x = 0; x < 6; ++x)
+        for (int y = 0; y < 7; ++y)
+            for (auto &dir : directions)
+            {
+                int dx = dir[0], dy = dir[1];
+
+                if (!board.in_bounds(x + 3 * dx, y + 3 * dy))
+                    continue;
+
+                int mine = 0, enemy = 0;
+
+                for (int k = 0; k < 4; ++k)
+                {
+                    char cell = board.get_cell(x + k * dx, y + k * dy);
+
+                    if (cell == get_symbol())
+                        ++mine;
+                    else if (cell != BLANK)
+                        ++enemy;
+                }
+
+                if (!enemy)
+                    score += weights[mine];
+                if (!mine)
+                    score -= weights[enemy];
+            }
+
+    return score;
+}
+int FourInARowSmartPlayer::minimax(const FourInARowBoard &board, int depth, bool myTurn, int alpha, int beta) const
+{
+    char enemy = get_symbol() == 'X' ? 'O' : 'X';
+
+    bgf::Player<char> opponent("Opponent", enemy, bgf::PlayerType::HUMAN);
+
+    if (board.is_win(*this))
+        return 100000 + depth;
+    if (board.is_win(opponent))
+        return -100000 - depth;
+    if (board.get_n_moves() == 42)
+        return 0;
+    if (depth == 0)
+        return evaluate_board(board);
+
+    char current = myTurn ? get_symbol() : enemy;
+    int best = myTurn ? -200000 : 200000;
+
+    for (const auto &move : board.get_valid_moves(current))
+    {
+        FourInARowBoard next = board;
+        next.update_board(move);
+
+        int score = minimax(next, depth - 1, !myTurn, alpha, beta);
+
+        best = myTurn ? std::max(best, score) : std::min(best, score);
+
+        if (myTurn)
+            alpha = std::max(alpha, best);
+        else
+            beta = std::min(beta, best);
+
+        if (alpha >= beta)
+            break;
+    }
+    return best;
+}
+std::optional<bgf::Move<char>> FourInARowSmartPlayer::choose_move()
+{
+    const auto *board = dynamic_cast<const FourInARowBoard *>(get_board_ptr());
+
+    if (!board || board->game_is_over(*this))
+        return std::nullopt;
+
+    int best = -200000;
+    std::optional<bgf::Move<char>> choice;
+
+    for (const auto &move : board->get_valid_moves(get_symbol()))
+    {
+        FourInARowBoard next = *board;
+        next.update_board(move);
+
+        int score = minimax(next, 5, false, best, 200000);
+
+        if (score > best)
+        {
+            best = score;
+            choice = move;
+        }
+    }
+    return choice;
+}
+
 FiveByFiveBoard::FiveByFiveBoard() : bgf::Board<char>(5, 5, BLANK) {}
 bool FiveByFiveBoard::update_board(const bgf::Move<char> &move)
 {
@@ -230,6 +376,9 @@ bool FiveByFiveBoard::update_board(const bgf::Move<char> &move)
     int points = 0;
     char s = move.get_symbol();
 
+    if (s != 'X' && s != 'O')
+        return false;
+        
     if (n_moves >= 24 || !in_bounds(x, y) || board[x][y] != BLANK)
         return false;
 
@@ -281,6 +430,55 @@ std::vector<bgf::Move<char>> FiveByFiveBoard::get_valid_moves(char symbol) const
         return {};
 
     return empty_cell_moves(*this, symbol, BLANK);
+}
+int FiveByFiveSmartPlayer::minimax(const FiveByFiveBoard &b, int depth, bool myTurn) const
+{
+    if (depth == 0 || b.get_n_moves() == 24)
+    {
+        int diff = b.X_score - b.O_score;
+        return get_symbol() == 'X' ? diff : -diff;
+    }
+
+    char enemy = get_symbol() == 'X' ? 'O' : 'X';
+    char current = myTurn ? get_symbol() : enemy;
+    int best = myTurn ? -100 : 100;
+
+    for (const auto &move : b.get_valid_moves(current))
+    {
+        FiveByFiveBoard next = b;
+        next.update_board(move);
+
+        int score = minimax(next, depth - 1, !myTurn);
+
+        best = myTurn ? std::max(best, score) : std::min(best, score);
+    }
+    return best;
+}
+std::optional<bgf::Move<char>> FiveByFiveSmartPlayer::choose_move()
+{
+    const auto *b = dynamic_cast<const FiveByFiveBoard *>(get_board_ptr());
+
+    if (!b || b->game_is_over(*this))
+        return std::nullopt;
+
+    int best = -10000;
+    std::optional<bgf::Move<char>> choice;
+
+    for (const auto &move : b->get_valid_moves(get_symbol()))
+    {
+        FiveByFiveBoard next = *b;
+        next.update_board(move);
+
+        int distance = std::abs(move.get_x() - 2) + std::abs(move.get_y() - 2);
+        int score = 10 * minimax(next, 2, false) - distance;
+
+        if (score > best)
+        {
+            best = score;
+            choice = move;
+        }
+    }
+    return choice;
 }
 
 WordBoard::WordBoard() : bgf::Board<char>(3, 3, BLANK)
@@ -349,8 +547,64 @@ std::vector<bgf::Move<char>> WordBoard::get_valid_moves(char symbol) const
             }
         }
     }
-
     return moves;
+}
+int WordSmartPlayer::minimax(
+    WordBoard &b, int depth, bool myTurn) const
+{
+    if (b.is_win(*this))
+        return myTurn ? -1 : 1;
+
+    if (depth == 0 || b.get_n_moves() == 9)
+        return 0;
+
+    int best = myTurn ? -1 : 1;
+
+    for (const auto &move : b.get_valid_moves(get_symbol()))
+    {
+        if (!b.update_board(move))
+            continue;
+
+        int score = minimax(b, depth - 1, !myTurn);
+        b.board[move.get_x()][move.get_y()] = BLANK;
+        --b.n_moves;
+
+        best = myTurn ? std::max(best, score) : std::min(best, score);
+
+        if (best == (myTurn ? 1 : -1))
+            break;
+    }
+    return best;
+}
+std::optional<bgf::Move<char>> WordSmartPlayer::choose_move()
+{
+    const auto *b = dynamic_cast<const WordBoard *>(get_board_ptr());
+
+    if (!b || b->game_is_over(*this))
+        return std::nullopt;
+
+    WordBoard trial = *b;
+    int best = -2;
+    std::optional<bgf::Move<char>> choice;
+
+    for (const auto &move : b->get_valid_moves(get_symbol()))
+    {
+        if (!trial.update_board(move))
+            continue;
+
+        int score = minimax(trial, 1, false);
+        trial.board[move.get_x()][move.get_y()] = BLANK;
+        --trial.n_moves;
+
+        if (score > best)
+        {
+            best = score;
+            choice = move;
+        }
+        if (best == 1)
+            break;
+    }
+    return choice;
 }
 
 MisereBoard::MisereBoard() : bgf::Board<char>(3, 3, BLANK) {}
