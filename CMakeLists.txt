@@ -3,6 +3,11 @@ cmake_minimum_required(VERSION 3.16)
 project(xo_games LANGUAGES CXX)
 
 set(IMGUI_DIR "${CMAKE_CURRENT_SOURCE_DIR}\\imgui\\imgui-master")
+configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}\\dic.txt"
+    "${CMAKE_CURRENT_BINARY_DIR}\\dic.txt"
+    COPYONLY
+)
 
 add_library(xo_game_framework STATIC
     games.cpp

@@ -133,7 +133,7 @@ bool SUSBoard::update_board(const bgf::Move<char> &move)
     int points = 0;
     char s = move.get_symbol();
 
-    if (s != 'S' && s != 'U')
+    if (s != (n_moves % 2 == 0 ? 'S' : 'U'))
         return false;
 
     if (!in_bounds(x, y) || board[x][y] != BLANK)
@@ -145,13 +145,29 @@ bool SUSBoard::update_board(const bgf::Move<char> &move)
     ++n_moves;
 
     if (board[x][0] == 'S' && board[x][1] == 'U' && board[x][2] == 'S')
+    {
         points++;
+        (s == 'S' ? s_scoring_lines : u_scoring_lines)
+            .push_back({{{x, 0}, {x, 1}, {x, 2}}});
+    }
     if (board[0][y] == 'S' && board[1][y] == 'U' && board[2][y] == 'S')
+    {
         points++;
+        (s == 'S' ? s_scoring_lines : u_scoring_lines)
+            .push_back({{{0, y}, {1, y}, {2, y}}});
+    }
     if (x == y && board[0][0] == 'S' && board[1][1] == 'U' && board[2][2] == 'S')
+    {
         points++;
+        (s == 'S' ? s_scoring_lines : u_scoring_lines)
+            .push_back({{{0, 0}, {1, 1}, {2, 2}}});
+    }
     if ((x + y) == 2 && board[0][2] == 'S' && board[1][1] == 'U' && board[2][0] == 'S')
+    {
         points++;
+        (s == 'S' ? s_scoring_lines : u_scoring_lines)
+            .push_back({{{0, 2}, {1, 1}, {2, 0}}});
+    }
     if (s == 'S')
         s_score += points;
     else
@@ -504,19 +520,7 @@ bool DiamondBoard::is_win(const bgf::Player<char> &player) const
     {
         for (const DiamondLine &fourMarkLine : fourMarkLines)
         {
-            if (threeMarkLine.direction == fourMarkLine.direction)
-                continue;
-
-            const bool linesIntersect = std::any_of(
-                threeMarkLine.cells.begin(), threeMarkLine.cells.end(),
-                [&fourMarkLine](const auto &cell)
-                {
-                    return std::find(
-                               fourMarkLine.cells.begin(),
-                               fourMarkLine.cells.end(),
-                               cell) != fourMarkLine.cells.end();
-                });
-            if (linesIntersect)
+            if (threeMarkLine.direction != fourMarkLine.direction)
                 return true;
         }
     }

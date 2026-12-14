@@ -6,6 +6,7 @@
 #include "imgui.h"
 #include "imgui_impl_opengl2.h"
 #include "imgui_impl_win32.h"
+#include "smart_ai_players.h"
 
 #include <windows.h>
 #include <GL/gl.h>
@@ -14,6 +15,7 @@
 #include <array>
 #include <cfloat>
 #include <cmath>
+#include <limits>
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(
     HWND window, UINT message, WPARAM wParam, LPARAM lParam);
@@ -51,6 +53,10 @@ namespace
         {"Ultimate Tic-Tac-Toe", 9, 9, 3},
         {"Memory Tic-Tac-Toe", 3, 3, 3},
     }};
+
+    constexpr std::array<const char *, 26> WordLetterOptions = {{
+        "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M",
+        "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"}};
 
     void showWindowError(const wchar_t *message)
     {
@@ -139,9 +145,66 @@ void GameWindow::renderGameArea(float width)
     ImGui::PushStyleColor(ImGuiCol_Text, matchFinished_ ? WinColor : TextColor);
     ImGui::TextUnformatted(status_.c_str());
     ImGui::PopStyleColor();
+    if (selectedGame_ == 1 && matchStarted_)
+    {
+        ImGui::Text(
+            "Scores - Player 1 (S): %d  |  Player 2 (U): %d",
+            susBoard_.get_s_score(), susBoard_.get_u_score());
+    }
+    if (selectedGame_ == 3 && matchStarted_)
+    {
+        ImGui::Text(
+            "Three-in-a-row - Player 1 (X): %d  |  Player 2 (O): %d",
+            fiveByFiveBoard_.get_x_score(), fiveByFiveBoard_.get_o_score());
+    }
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::Spacing();
+
+    if (selectedGame_ == 9 && matchStarted_ && !matchFinished_ &&
+        playerTypes_[currentPlayer_] == 0)
+    {
+        ImGui::TextUnformatted("Choose a number:");
+        for (int number : availableNumbers_)
+        {
+            if (number % 2 != (currentPlayer_ == 0 ? 1 : 0))
+                continue;
+
+            ImGui::SameLine();
+            ImGui::PushID(number);
+            const bool isSelected = selectedNumber_ == number;
+            if (isSelected)
+            {
+                ImGui::PushStyleColor(ImGuiCol_Button, AccentColor);
+                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, AccentHoverColor);
+                ImGui::PushStyleColor(ImGuiCol_ButtonActive, AccentColor);
+            }
+            if (ImGui::Button(std::to_string(number).c_str(),
+                              ImVec2(38.0f * DpiScale, 0.0f)))
+            {
+                selectedNumber_ = number;
+                status_ = currentPlayer_ == 0
+                              ? "Player 1's turn (X) - number " + std::to_string(number) + " selected"
+                              : "Player 2's turn (O) - number " + std::to_string(number) + " selected";
+            }
+            if (isSelected)
+                ImGui::PopStyleColor(3);
+            ImGui::PopID();
+        }
+        ImGui::Spacing();
+    }
+    if (selectedGame_ == 4 && matchStarted_ && !matchFinished_ &&
+        playerTypes_[currentPlayer_] == 0)
+    {
+        ImGui::TextUnformatted("Choose a letter:");
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(72.0f * DpiScale);
+        ImGui::Combo(
+            "##wordLetter", &selectedWordLetterIndex_,
+            WordLetterOptions.data(),
+            static_cast<int>(WordLetterOptions.size()));
+        ImGui::Spacing();
+    }
 
     renderBoard();
 
@@ -216,6 +279,7 @@ void GameWindow::renderBoard()
                 fourByFour && selectedPiece_ == std::make_pair(row, column);
             const bool canClick =
                 humanTurn && !blocked &&
+                (selectedGame_ != 9 || selectedNumber_ >= 0) &&
                 (fourInARow
                      ? cell == ' ' && landingRow >= 0
                  : fourByFour
@@ -244,7 +308,7 @@ void GameWindow::renderBoard()
             }
 
             char displayedCell = cell;
-            if (isMemoryGame && cell != ' ' && !matchFinished_ &&
+            if (isMemoryGame && cell != ' ' &&
                 ImGui::GetTime() >= memoryRevealUntil_[row][column])
                 displayedCell = ' ';
 
@@ -262,7 +326,9 @@ void GameWindow::renderBoard()
                                                     ? WindowColor
                                                     : (cell >= '0' && cell <= '9'
                                                            ? ((cell - '0') % 2 == 1 ? XColor : OColor)
-                                                           : (cell == 'X' ? XColor : OColor)));
+                                                           : (selectedGame_ == 4
+                                                                  ? TextColor
+                                                                  : (cell == 'X' || cell == 'S' ? XColor : OColor))));
                 ImGui::GetWindowDrawList()->AddText(
                     ImGui::GetFont(), fontSize,
                     textPosition, ImGui::ColorConvertFloat4ToU32(markColor),
@@ -389,12 +455,18 @@ void GameWindow::renderControlMenu(float width, float height)
     ImGui::Spacing();
     ImGui::Text("PLAYERS");
     ImGui::Spacing();
-    ImGui::TextUnformatted("Player 1 (X)");
+    ImGui::TextUnformatted(
+        selectedGame_ == 1 ? "Player 1 (S)"
+        : selectedGame_ == 4 ? "Player 1"
+                             : "Player 1 (X)");
     const char *playerOptions[] = {"Human", "Random AI", "Smart AI"};
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
     ImGui::Combo("##player1", &playerTypes_[0], playerOptions, IM_ARRAYSIZE(playerOptions));
     ImGui::Spacing();
-    ImGui::TextUnformatted("Player 2 (O)");
+    ImGui::TextUnformatted(
+        selectedGame_ == 1 ? "Player 2 (U)"
+        : selectedGame_ == 4 ? "Player 2"
+                             : "Player 2 (O)");
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
     ImGui::Combo("##player2", &playerTypes_[1], playerOptions, IM_ARRAYSIZE(playerOptions));
     ImGui::Spacing();
@@ -430,14 +502,26 @@ void GameWindow::resetBoard(bool startMatch)
     winningCells_.assign(spec.rows, std::vector<bool>(spec.columns, false));
     memoryRevealUntil_.assign(spec.rows, std::vector<double>(spec.columns, 0.0));
     availableNumbers_ = {1, 2, 3, 4, 5, 6, 7, 8, 9};
+    susBoard_ = SUSBoard();
+    fiveByFiveBoard_ = FiveByFiveBoard();
+    wordBoard_.reset();
+    if (selectedGame_ == 4)
+        wordBoard_ = std::make_unique<WordBoard>();
     ultimateWinners_.fill(' ');
     ultimateNextBoard_ = -1;
     selectedPiece_ = {-1, -1};
+    selectedNumber_ = -1;
+    selectedWordLetterIndex_ = 0;
     currentPlayer_ = 0;
     matchStarted_ = startMatch;
     matchFinished_ = false;
     nextAiMoveTime_ = 0.0;
-    status_ = startMatch ? "Player 1's turn (X)" : "Choose a game and press Start";
+    status_ = startMatch
+                  ? (selectedGame_ == 1
+                         ? "Player 1's turn (S)"
+                         : (selectedGame_ == 4 ? "Player 1's turn"
+                                               : "Player 1's turn (X)"))
+                  : "Choose a game and press Start";
     if (startMatch && selectedGame_ == 9)
         status_ += " - place an odd number";
 
@@ -626,6 +710,129 @@ bool GameWindow::submitMove(int row, int column)
     if (!matchStarted_ || matchFinished_ || playerTypes_[currentPlayer_] != 0)
         return false;
 
+    if (selectedGame_ == 1)
+    {
+        if (!isPlayable(row, column) || board_[row][column] != ' ')
+            return false;
+
+        const char mark = currentPlayer_ == 0 ? 'S' : 'U';
+        if (!susBoard_.update_board(bgf::Move<char>(row, column, mark)))
+            return false;
+
+        board_[row][column] = mark;
+        currentPlayer_ = 1 - currentPlayer_;
+        if (susBoard_.get_n_moves() == 9)
+        {
+            const bgf::Player<char> sPlayer(
+                "Player 1", 'S', bgf::PlayerType::HUMAN);
+            const bgf::Player<char> uPlayer(
+                "Player 2", 'U', bgf::PlayerType::HUMAN);
+
+            if (susBoard_.is_draw(sPlayer))
+                status_ = "It's a draw!";
+            else if (susBoard_.is_win(sPlayer) || susBoard_.is_lose(uPlayer))
+            {
+                status_ = "Player 1 (S) wins!";
+                for (const auto &line : susBoard_.get_s_scoring_lines())
+                {
+                    for (const auto &cell : line)
+                        winningCells_[cell.first][cell.second] = true;
+                }
+            }
+            else if (susBoard_.is_win(uPlayer) || susBoard_.is_lose(sPlayer))
+            {
+                status_ = "Player 2 (U) wins!";
+                for (const auto &line : susBoard_.get_u_scoring_lines())
+                {
+                    for (const auto &cell : line)
+                        winningCells_[cell.first][cell.second] = true;
+                }
+            }
+            else
+                status_ = "The game is over.";
+            matchFinished_ = true;
+            return true;
+        }
+
+        status_ = currentPlayer_ == 0
+                      ? "Player 1's turn (S)"
+                      : "Player 2's turn (U)";
+        return true;
+    }
+
+    if (selectedGame_ == 3)
+    {
+        if (!isPlayable(row, column) || board_[row][column] != ' ')
+            return false;
+
+        const char mark = currentPlayer_ == 0 ? 'X' : 'O';
+        if (!fiveByFiveBoard_.update_board(
+                bgf::Move<char>(row, column, mark)))
+            return false;
+        board_[row][column] = mark;
+
+        if (fiveByFiveBoard_.get_n_moves() == 24)
+        {
+            const bgf::Player<char> xPlayer(
+                "Player 1", 'X', bgf::PlayerType::HUMAN);
+            const bgf::Player<char> oPlayer(
+                "Player 2", 'O', bgf::PlayerType::HUMAN);
+
+            if (fiveByFiveBoard_.is_draw(xPlayer))
+                status_ = "It's a draw!";
+            else if (fiveByFiveBoard_.is_win(xPlayer))
+                status_ = "Player 1 (X) wins!";
+            else if (fiveByFiveBoard_.is_win(oPlayer))
+                status_ = "Player 2 (O) wins!";
+            else
+                status_ = "Five-by-five game ended without a winner.";
+            matchFinished_ = true;
+            return true;
+        }
+
+        currentPlayer_ = 1 - currentPlayer_;
+        status_ = currentPlayer_ == 0
+                      ? "Player 1's turn (X)"
+                      : "Player 2's turn (O)";
+        return true;
+    }
+
+    if (selectedGame_ == 4)
+    {
+        if (!isPlayable(row, column) || board_[row][column] != ' ')
+            return false;
+
+        const char letter = static_cast<char>('A' + selectedWordLetterIndex_);
+        if (!wordBoard_->update_board(
+                bgf::Move<char>(row, column, letter)))
+            return false;
+        board_[row][column] = letter;
+
+        const char playerSymbol = currentPlayer_ == 0 ? 'X' : 'O';
+        const bgf::Player<char> player(
+            "Player", playerSymbol, bgf::PlayerType::HUMAN);
+        if (wordBoard_->is_win(player))
+        {
+            status_ = currentPlayer_ == 0
+                          ? "Player 1 forms a word and wins!"
+                          : "Player 2 forms a word and wins!";
+            matchFinished_ = true;
+            return true;
+        }
+        if (wordBoard_->is_draw(player))
+        {
+            status_ = "It's a draw!";
+            matchFinished_ = true;
+            return true;
+        }
+
+        currentPlayer_ = 1 - currentPlayer_;
+        status_ = currentPlayer_ == 0
+                      ? "Player 1's turn"
+                      : "Player 2's turn";
+        return true;
+    }
+
     if (selectedGame_ == 2)
     {
         for (int candidateRow = gameSpec(selectedGame_).rows - 1; candidateRow >= 0; --candidateRow)
@@ -773,20 +980,19 @@ bool GameWindow::submitMove(int row, int column)
     char mark = currentPlayer_ == 0 ? 'X' : 'O';
     if (selectedGame_ == 9)
     {
+        const auto number = std::find(
+            availableNumbers_.begin(), availableNumbers_.end(), selectedNumber_);
         const int parity = currentPlayer_ == 0 ? 1 : 0;
-        const auto number = std::find_if(
-            availableNumbers_.begin(), availableNumbers_.end(),
-            [parity](int value)
-            { return value % 2 == parity; });
-        if (number == availableNumbers_.end())
+        if (number == availableNumbers_.end() || selectedNumber_ % 2 != parity)
             return false;
-        mark = static_cast<char>('0' + *number);
+        mark = static_cast<char>('0' + selectedNumber_);
         availableNumbers_.erase(number);
+        selectedNumber_ = -1;
     }
 
     board_[row][column] = mark;
     if (selectedGame_ == 11)
-        memoryRevealUntil_[row][column] = ImGui::GetTime() + 1.0;
+        memoryRevealUntil_[row][column] = ImGui::GetTime();
     auto winningLine = findWinningLine(row, column, mark);
     if (!winningLine.empty())
     {
@@ -842,32 +1048,32 @@ std::vector<std::pair<int, int>> GameWindow::findWinningLine(
 
         for (int length : {3, 4})
         {
-            for (std::size_t directionIndex = 0;
-                 directionIndex < directions.size(); ++directionIndex)
+            for (int startRow = 0; startRow < spec.rows; ++startRow)
             {
-                for (int offset = -(length - 1); offset <= 0; ++offset)
+                for (int startColumn = 0; startColumn < spec.columns; ++startColumn)
                 {
-                    CandidateLine line{directionIndex, length, {}};
-                    bool matches = true;
-                    bool includesMove = false;
-                    for (int index = 0; index < length; ++index)
+                    for (std::size_t directionIndex = 0;
+                         directionIndex < directions.size(); ++directionIndex)
                     {
-                        const int cellRow =
-                            row + (offset + index) * directions[directionIndex].first;
-                        const int cellColumn =
-                            column + (offset + index) * directions[directionIndex].second;
-                        if (!isPlayable(cellRow, cellColumn) ||
-                            board_[cellRow][cellColumn] != mark)
+                        CandidateLine line{directionIndex, length, {}};
+                        bool matches = true;
+                        for (int index = 0; index < length; ++index)
                         {
-                            matches = false;
-                            break;
+                            const int cellRow =
+                                startRow + index * directions[directionIndex].first;
+                            const int cellColumn =
+                                startColumn + index * directions[directionIndex].second;
+                            if (!isPlayable(cellRow, cellColumn) ||
+                                board_[cellRow][cellColumn] != mark)
+                            {
+                                matches = false;
+                                break;
+                            }
+                            line.cells.emplace_back(cellRow, cellColumn);
                         }
-                        includesMove = includesMove ||
-                                       (cellRow == row && cellColumn == column);
-                        line.cells.emplace_back(cellRow, cellColumn);
+                        if (matches)
+                            lines.push_back(std::move(line));
                     }
-                    if (matches && includesMove)
-                        lines.push_back(std::move(line));
                 }
             }
         }
@@ -880,18 +1086,6 @@ std::vector<std::pair<int, int>> GameWindow::findWinningLine(
             {
                 if (fourMarkLine.length != 4 ||
                     threeMarkLine.direction == fourMarkLine.direction)
-                    continue;
-
-                const bool linesIntersect = std::any_of(
-                    threeMarkLine.cells.begin(), threeMarkLine.cells.end(),
-                    [&fourMarkLine](const auto &cell)
-                    {
-                        return std::find(
-                                   fourMarkLine.cells.begin(),
-                                   fourMarkLine.cells.end(),
-                                   cell) != fourMarkLine.cells.end();
-                    });
-                if (!linesIntersect)
                     continue;
 
                 std::vector<std::pair<int, int>> winningCells =
@@ -970,6 +1164,72 @@ bool GameWindow::wouldWin(int row, int column, char mark)
 
 std::pair<int, int> GameWindow::chooseAiMove()
 {
+    if (selectedGame_ == 3)
+    {
+        const char symbol = currentPlayer_ == 0 ? 'X' : 'O';
+        if (playerTypes_[currentPlayer_] == 2)
+        {
+            FiveByFiveSmartPlayer player("Computer", symbol);
+            player.set_board_ptr(&fiveByFiveBoard_);
+            const auto move = player.choose_move();
+            return move ? std::make_pair(move->get_x(), move->get_y())
+                        : std::make_pair(-1, -1);
+        }
+
+        const auto moves = fiveByFiveBoard_.get_valid_moves(symbol);
+        if (moves.empty())
+            return {-1, -1};
+        std::uniform_int_distribution<std::size_t> distribution(
+            0, moves.size() - 1);
+        const auto &move = moves[distribution(random_)];
+        return {move.get_x(), move.get_y()};
+    }
+
+    if (selectedGame_ == 4)
+    {
+        const char symbol = currentPlayer_ == 0 ? 'X' : 'O';
+        if (playerTypes_[currentPlayer_] == 2)
+        {
+            WordSmartPlayer player("Computer", symbol);
+            player.set_board_ptr(wordBoard_.get());
+            const auto move = player.choose_move();
+            if (!move)
+                return {-1, -1};
+            selectedWordLetterIndex_ = move->get_symbol() - 'A';
+            return {move->get_x(), move->get_y()};
+        }
+
+        const auto moves = wordBoard_->get_valid_moves(symbol);
+        if (moves.empty())
+            return {-1, -1};
+        std::uniform_int_distribution<std::size_t> distribution(
+            0, moves.size() - 1);
+        const auto &move = moves[distribution(random_)];
+        selectedWordLetterIndex_ = move.get_symbol() - 'A';
+        return {move.get_x(), move.get_y()};
+    }
+
+    if (selectedGame_ == 1)
+    {
+        const char symbol = currentPlayer_ == 0 ? 'S' : 'U';
+        if (playerTypes_[currentPlayer_] == 2)
+        {
+            SUSSmartPlayer player("Computer", symbol);
+            player.set_board_ptr(&susBoard_);
+            const auto move = player.choose_move();
+            return move ? std::make_pair(move->get_x(), move->get_y())
+                        : std::make_pair(-1, -1);
+        }
+
+        const auto moves = susBoard_.get_valid_moves(symbol);
+        if (moves.empty())
+            return {-1, -1};
+        std::uniform_int_distribution<std::size_t> distribution(
+            0, moves.size() - 1);
+        const auto &move = moves[distribution(random_)];
+        return {move.get_x(), move.get_y()};
+    }
+
     if (selectedGame_ == 7)
     {
         const auto pieceMoves = fourByFourMoves(currentPlayer_);
@@ -1008,6 +1268,104 @@ std::pair<int, int> GameWindow::chooseAiMove()
     const auto moves = legalMoves();
     if (moves.empty())
         return {-1, -1};
+
+    if (selectedGame_ == 9)
+    {
+        struct NumberedMove
+        {
+            std::pair<int, int> position;
+            int number;
+            int opponentWinningReplies;
+            bool wins;
+        };
+
+        selectedNumber_ = -1;
+        const int parity = currentPlayer_ == 0 ? 1 : 0;
+        std::vector<int> availableNumbers;
+        for (int number : availableNumbers_)
+        {
+            if (number % 2 == parity)
+                availableNumbers.push_back(number);
+        }
+        if (availableNumbers.empty())
+            return {-1, -1};
+
+        const bool smart = playerTypes_[currentPlayer_] == 2;
+        const int opponentParity = 1 - parity;
+        std::vector<NumberedMove> candidates;
+        for (const auto &move : moves)
+        {
+            for (int number : availableNumbers)
+            {
+                const char mark = static_cast<char>('0' + number);
+                board_[move.first][move.second] = mark;
+                const bool wins = !findWinningLine(move.first, move.second, mark).empty();
+                int opponentWinningReplies = 0;
+
+                if (smart && !wins)
+                {
+                    for (const auto &reply : moves)
+                    {
+                        if (reply == move)
+                            continue;
+
+                        for (int replyNumber : availableNumbers_)
+                        {
+                            if (replyNumber % 2 != opponentParity)
+                                continue;
+
+                            const char replyMark =
+                                static_cast<char>('0' + replyNumber);
+                            board_[reply.first][reply.second] = replyMark;
+                            if (!findWinningLine(
+                                    reply.first, reply.second, replyMark).empty())
+                                ++opponentWinningReplies;
+                            board_[reply.first][reply.second] = ' ';
+                        }
+                    }
+                }
+
+                board_[move.first][move.second] = ' ';
+                candidates.push_back(
+                    {move, number, opponentWinningReplies, wins});
+            }
+        }
+
+        std::vector<NumberedMove> choices;
+        if (!smart)
+        {
+            choices = std::move(candidates);
+        }
+        else
+        {
+            for (const auto &candidate : candidates)
+            {
+                if (candidate.wins)
+                    choices.push_back(candidate);
+            }
+
+            if (choices.empty())
+            {
+                int fewestReplies = std::numeric_limits<int>::max();
+                for (const auto &candidate : candidates)
+                {
+                    if (candidate.opponentWinningReplies < fewestReplies)
+                    {
+                        fewestReplies = candidate.opponentWinningReplies;
+                        choices.clear();
+                    }
+                    if (candidate.opponentWinningReplies == fewestReplies)
+                        choices.push_back(candidate);
+                }
+            }
+        }
+
+        std::uniform_int_distribution<std::size_t> distribution(
+            0, choices.size() - 1);
+        const NumberedMove &choice = choices[distribution(random_)];
+        selectedNumber_ = choice.number;
+        return choice.position;
+    }
 
     if (selectedGame_ == 10 && playerTypes_[currentPlayer_] == 2)
     {

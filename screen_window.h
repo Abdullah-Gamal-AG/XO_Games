@@ -1,6 +1,9 @@
 #pragma once
 
+#include "games.h"
+
 #include <array>
+#include <memory>
 #include <random>
 #include <string>
 #include <utility>
@@ -52,10 +55,15 @@ private:
     std::vector<std::vector<char>> board_;
     std::vector<std::vector<bool>> winningCells_;
     std::vector<std::vector<double>> memoryRevealUntil_;
+    SUSBoard susBoard_;
+    FiveByFiveBoard fiveByFiveBoard_;
+    std::unique_ptr<WordBoard> wordBoard_;
     std::vector<int> availableNumbers_;
     std::array<char, 9> ultimateWinners_{};
     int ultimateNextBoard_ = -1;
     std::pair<int, int> selectedPiece_{-1, -1};
+    int selectedNumber_ = -1;
+    int selectedWordLetterIndex_ = 0;
     int currentPlayer_ = 0;
     bool matchStarted_ = false;
     bool matchFinished_ = false;

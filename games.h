@@ -21,9 +21,14 @@ public:
 
 class SUSBoard : public bgf::Board<char>
 {
+public:
+    using ScoringLine = std::array<std::pair<int, int>, 3>;
+
 private:
     int s_score = 0;
     int u_score = 0;
+    std::vector<ScoringLine> s_scoring_lines;
+    std::vector<ScoringLine> u_scoring_lines;
 
 public:
     SUSBoard();
@@ -33,6 +38,10 @@ public:
     bool is_lose(const bgf::Player<char> &player) const override;
     bool is_draw(const bgf::Player<char> &player) const override;
     std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
+    int get_s_score() const { return s_score; }
+    int get_u_score() const { return u_score; }
+    const std::vector<ScoringLine> &get_s_scoring_lines() const { return s_scoring_lines; }
+    const std::vector<ScoringLine> &get_u_scoring_lines() const { return u_scoring_lines; }
 };
 class FourInARowBoard : public bgf::Board<char>
 {
@@ -60,6 +69,8 @@ public:
     bool is_lose(const bgf::Player<char> &player) const override;
     bool is_draw(const bgf::Player<char> &player) const override;
     std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
+    int get_x_score() const { return X_score; }
+    int get_o_score() const { return O_score; }
 };
 
 class WordBoard : public bgf::Board<char>
