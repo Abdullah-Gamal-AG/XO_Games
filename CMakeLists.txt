@@ -4,6 +4,16 @@ project(xo_games LANGUAGES CXX)
 
 set(IMGUI_DIR "${CMAKE_CURRENT_SOURCE_DIR}\\imgui\\imgui-master")
 
+add_library(xo_game_framework STATIC
+    games.cpp
+    smart_ai_players.h
+)
+
+target_compile_features(xo_game_framework PUBLIC cxx_std_17)
+target_include_directories(xo_game_framework PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}"
+)
+
 add_executable(xo_games WIN32
     main.cpp
     screen_window.cpp
@@ -23,6 +33,7 @@ target_include_directories(xo_games PRIVATE
 )
 
 target_link_libraries(xo_games PRIVATE
+    xo_game_framework
     opengl32
     gdi32
     user32

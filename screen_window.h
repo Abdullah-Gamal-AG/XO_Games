@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <random>
 #include <string>
 #include <utility>
@@ -41,6 +42,10 @@ private:
     bool wouldWin(int row, int column, char mark);
     void processAi();
     std::pair<int, int> chooseAiMove();
+    int ultimateMiniBoard(int row, int column) const;
+    bool ultimateBoardClosed(int miniBoard) const;
+    bool ultimateMiniBoardWon(int miniBoard, char mark) const;
+    char ultimateMainBoardWinner() const;
 
     int selectedGame_ = 0;
     int playerTypes_[2] = {0, 0};
@@ -48,6 +53,8 @@ private:
     std::vector<std::vector<bool>> winningCells_;
     std::vector<std::vector<double>> memoryRevealUntil_;
     std::vector<int> availableNumbers_;
+    std::array<char, 9> ultimateWinners_{};
+    int ultimateNextBoard_ = -1;
     std::pair<int, int> selectedPiece_{-1, -1};
     int currentPlayer_ = 0;
     bool matchStarted_ = false;

@@ -12,6 +12,7 @@ class NormalXOBoard : public bgf::Board<char>
 public:
     NormalXOBoard();
     bool update_board(const bgf::Move<char> &move) override;
+    std::unique_ptr<bgf::Board<char>> clone() const override;
     bool is_win(const bgf::Player<char> &player) const override;
     bool is_lose(const bgf::Player<char> &player) const override { return false; }
     bool is_draw(const bgf::Player<char> &player) const override;
@@ -27,44 +28,23 @@ private:
 public:
     SUSBoard();
     bool update_board(const bgf::Move<char> &move) override;
+    std::unique_ptr<bgf::Board<char>> clone() const override;
     bool is_win(const bgf::Player<char> &player) const override;
     bool is_lose(const bgf::Player<char> &player) const override;
     bool is_draw(const bgf::Player<char> &player) const override;
     std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
 };
-class SUSSmartPlayer : public bgf::Player<char>
-{
-private:
-    int minimax(const SUSBoard &board, bool myTurn) const;
-
-public:
-    SUSSmartPlayer(const std::string &name, char symbol);
-    std::optional<bgf::Move<char>> choose_move() override;
-};
-
 class FourInARowBoard : public bgf::Board<char>
 {
 public:
     FourInARowBoard();
     bool update_board(const bgf::Move<char> &move) override;
+    std::unique_ptr<bgf::Board<char>> clone() const override;
     bool is_win(const bgf::Player<char> &player) const override;
     bool is_lose(const bgf::Player<char> &player) const override { return false; }
     bool is_draw(const bgf::Player<char> &player) const override;
     std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
 };
-class FourInARowSmartPlayer : public bgf::Player<char>
-{
-private:
-    int evaluate_board(const FourInARowBoard &board) const;
-    int minimax(const FourInARowBoard &board,
-                int depth, bool myTurn,
-                int alpha, int beta) const;
-
-public:
-    FourInARowSmartPlayer(const std::string &name, char symbol);
-    std::optional<bgf::Move<char>> choose_move() override;
-};
-
 class FiveByFiveBoard : public bgf::Board<char>
 {
 private:
@@ -75,45 +55,27 @@ private:
 public:
     FiveByFiveBoard();
     bool update_board(const bgf::Move<char> &move) override;
+    std::unique_ptr<bgf::Board<char>> clone() const override;
     bool is_win(const bgf::Player<char> &player) const override;
     bool is_lose(const bgf::Player<char> &player) const override;
     bool is_draw(const bgf::Player<char> &player) const override;
     std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
 };
-class FiveByFiveSmartPlayer : public bgf::Player<char>
-{
-private:
-    int minimax(const FiveByFiveBoard &b, int depth, bool myTurn) const;
-
-public:
-    FiveByFiveSmartPlayer(const std::string &name, char symbol)
-        : bgf::Player<char>(name, symbol, bgf::PlayerType::AI) {}
-    std::optional<bgf::Move<char>> choose_move() override;
-};
 
 class WordBoard : public bgf::Board<char>
 {
 private:
-    std::unordered_set<std::string> dictionary;
+    std::shared_ptr<const std::unordered_set<std::string>> dictionary;
     friend class WordSmartPlayer;
 
 public:
     WordBoard();
     bool update_board(const bgf::Move<char> &move) override;
+    std::unique_ptr<bgf::Board<char>> clone() const override;
     bool is_win(const bgf::Player<char> &player) const override;
     bool is_lose(const bgf::Player<char> &player) const override { return false; }
     bool is_draw(const bgf::Player<char> &player) const override;
     std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
-};
-class WordSmartPlayer : public bgf::Player<char>
-{
-private:
-    int minimax(WordBoard &b, int depth, bool myTurn) const;
-
-public:
-    WordSmartPlayer(const std::string &name, char symbol)
-        : bgf::Player<char>(name, symbol, bgf::PlayerType::AI) {}
-    std::optional<bgf::Move<char>> choose_move() override;
 };
 
 class MisereBoard : public bgf::Board<char>
@@ -121,6 +83,7 @@ class MisereBoard : public bgf::Board<char>
 public:
     MisereBoard();
     bool update_board(const bgf::Move<char> &move) override;
+    std::unique_ptr<bgf::Board<char>> clone() const override;
     bool is_win(const bgf::Player<char> &player) const override;
     bool is_lose(const bgf::Player<char> &player) const override;
     bool is_draw(const bgf::Player<char> &player) const override;
@@ -142,6 +105,7 @@ private:
 public:
     DiamondBoard();
     bool update_board(const bgf::Move<char> &move) override;
+    std::unique_ptr<bgf::Board<char>> clone() const override;
     bool is_win(const bgf::Player<char> &player) const override;
     bool is_lose(const bgf::Player<char> &player) const override { return false; }
     bool is_draw(const bgf::Player<char> &player) const override;
@@ -158,6 +122,7 @@ private:
 public:
     FourByFourBoard();
     bool update_board(const bgf::Move<char> &move) override;
+    std::unique_ptr<bgf::Board<char>> clone() const override;
     bool is_win(const bgf::Player<char> &player) const override;
     bool is_lose(const bgf::Player<char> &player) const override { return false; }
     bool is_draw(const bgf::Player<char> &player) const override;
@@ -172,6 +137,7 @@ private:
 public:
     PyramidBoard();
     bool update_board(const bgf::Move<char> &move) override;
+    std::unique_ptr<bgf::Board<char>> clone() const override;
     bool is_win(const bgf::Player<char> &player) const override;
     bool is_lose(const bgf::Player<char> &player) const override { return false; }
     bool is_draw(const bgf::Player<char> &player) const override;
@@ -187,39 +153,27 @@ private:
 public:
     NumericalBoard();
     bool update_board(const bgf::Move<int> &move) override;
+    std::unique_ptr<bgf::Board<int>> clone() const override;
     bool is_win(const bgf::Player<int> &player) const override;
-    bool is_lose(const bgf::Player<int> &player) const override;
+    bool is_lose(const bgf::Player<int> &player) const override { return false; }
     bool is_draw(const bgf::Player<int> &player) const override;
     std::vector<bgf::Move<int>> get_valid_moves(int symbol) const override;
 };
 
-class ObstacleBoard : public bgf::Board<char>
-{
-public:
-    ObstacleBoard();
-    bool update_board(const bgf::Move<char> &move) override;
-    bool is_win(const bgf::Player<char> &player) const override;
-    bool is_lose(const bgf::Player<char> &player) const override;
-    bool is_draw(const bgf::Player<char> &player) const override;
-    std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
-};
-
-class InfinityBoard : public bgf::Board<char>
-{
-public:
-    InfinityBoard();
-    bool update_board(const bgf::Move<char> &move) override;
-    bool is_win(const bgf::Player<char> &player) const override;
-    bool is_lose(const bgf::Player<char> &player) const override;
-    bool is_draw(const bgf::Player<char> &player) const override;
-    std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
-};
-
 class UltimateBoard : public bgf::Board<char>
 {
+private:
+    std::array<char, 9> miniBoardWinners_{};
+    int nextMiniBoard_ = -1;
+
+    bool mini_board_closed(int miniBoard) const;
+    bool mini_board_won(int miniBoard, char symbol) const;
+    char main_board_winner() const;
+
 public:
     UltimateBoard();
     bool update_board(const bgf::Move<char> &move) override;
+    std::unique_ptr<bgf::Board<char>> clone() const override;
     bool is_win(const bgf::Player<char> &player) const override;
     bool is_lose(const bgf::Player<char> &player) const override;
     bool is_draw(const bgf::Player<char> &player) const override;
@@ -234,6 +188,7 @@ private:
 public:
     MemoryBoard();
     bool update_board(const bgf::Move<char> &move) override;
+    std::unique_ptr<bgf::Board<char>> clone() const override;
     bool is_win(const bgf::Player<char> &player) const override;
     bool is_lose(const bgf::Player<char> &player) const override { return false; }
     bool is_draw(const bgf::Player<char> &player) const override;

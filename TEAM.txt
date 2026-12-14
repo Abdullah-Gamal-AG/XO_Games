@@ -1,0 +1,16 @@
+// File with team details and who did which part of the code
+SECTION:       S05
+
+ZIP_FILE:      CS213_A2_Part2_S05_ID1_ID2_ID3_ID4.zip
+
+ID1:           20250380
+NAME1:         Abdullah Gamal MohamedMahmoud
+FILES1:        misere, diamond, 4 by 4, pyramid, numerical, memory, ultimate 
+
+ID2:           20250124
+NAME2:         Belal Yasser Ahmed Boriek
+FILES2:        sus, four in a row, 5 by 5, word, numerical, memory, ultimate 
+
+GITHUB:        https://github.com/Abdullah-Gamal-AG/XO_Games
+VIDEO_DESIGN:  https://youtube.com/...
+VIDEO_GUI:     https://youtube.com/...   (leave blank if no GUI)

@@ -20,75 +20,73 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(
 
 namespace
 {
-constexpr ImVec4 WindowColor = ImVec4(20.0f / 255.0f, 20.0f / 255.0f, 20.0f / 255.0f, 1.0f);
-constexpr ImVec4 PanelColor = ImVec4(32.0f / 255.0f, 32.0f / 255.0f, 32.0f / 255.0f, 1.0f);
-constexpr ImVec4 CellColor = ImVec4(44.0f / 255.0f, 44.0f / 255.0f, 44.0f / 255.0f, 1.0f);
-constexpr ImVec4 BlockedColor = ImVec4(74.0f / 255.0f, 74.0f / 255.0f, 74.0f / 255.0f, 1.0f);
-constexpr ImVec4 HoverColor = ImVec4(68.0f / 255.0f, 68.0f / 255.0f, 68.0f / 255.0f, 1.0f);
-constexpr ImVec4 BorderColor = ImVec4(92.0f / 255.0f, 92.0f / 255.0f, 92.0f / 255.0f, 1.0f);
-constexpr ImVec4 TextColor = ImVec4(232.0f / 255.0f, 232.0f / 255.0f, 232.0f / 255.0f, 1.0f);
-constexpr ImVec4 DisabledTextColor = ImVec4(170.0f / 255.0f, 170.0f / 255.0f, 170.0f / 255.0f, 1.0f);
-constexpr ImVec4 XColor = ImVec4(240.0f / 255.0f, 240.0f / 255.0f, 240.0f / 255.0f, 1.0f);
-constexpr ImVec4 OColor = ImVec4(185.0f / 255.0f, 185.0f / 255.0f, 185.0f / 255.0f, 1.0f);
-constexpr ImVec4 AccentColor = ImVec4(112.0f / 255.0f, 112.0f / 255.0f, 112.0f / 255.0f, 1.0f);
-constexpr ImVec4 AccentHoverColor = ImVec4(145.0f / 255.0f, 145.0f / 255.0f, 145.0f / 255.0f, 1.0f);
-constexpr ImVec4 StartColor = ImVec4(196.0f / 255.0f, 196.0f / 255.0f, 196.0f / 255.0f, 1.0f);
-constexpr ImVec4 WinColor = ImVec4(190.0f / 255.0f, 190.0f / 255.0f, 190.0f / 255.0f, 1.0f);
+    constexpr ImVec4 WindowColor = ImVec4(20.0f / 255.0f, 20.0f / 255.0f, 20.0f / 255.0f, 1.0f);
+    constexpr ImVec4 PanelColor = ImVec4(32.0f / 255.0f, 32.0f / 255.0f, 32.0f / 255.0f, 1.0f);
+    constexpr ImVec4 CellColor = ImVec4(44.0f / 255.0f, 44.0f / 255.0f, 44.0f / 255.0f, 1.0f);
+    constexpr ImVec4 BlockedColor = ImVec4(74.0f / 255.0f, 74.0f / 255.0f, 74.0f / 255.0f, 1.0f);
+    constexpr ImVec4 HoverColor = ImVec4(68.0f / 255.0f, 68.0f / 255.0f, 68.0f / 255.0f, 1.0f);
+    constexpr ImVec4 BorderColor = ImVec4(92.0f / 255.0f, 92.0f / 255.0f, 92.0f / 255.0f, 1.0f);
+    constexpr ImVec4 TextColor = ImVec4(232.0f / 255.0f, 232.0f / 255.0f, 232.0f / 255.0f, 1.0f);
+    constexpr ImVec4 DisabledTextColor = ImVec4(170.0f / 255.0f, 170.0f / 255.0f, 170.0f / 255.0f, 1.0f);
+    constexpr ImVec4 XColor = ImVec4(240.0f / 255.0f, 240.0f / 255.0f, 240.0f / 255.0f, 1.0f);
+    constexpr ImVec4 OColor = ImVec4(185.0f / 255.0f, 185.0f / 255.0f, 185.0f / 255.0f, 1.0f);
+    constexpr ImVec4 AccentColor = ImVec4(112.0f / 255.0f, 112.0f / 255.0f, 112.0f / 255.0f, 1.0f);
+    constexpr ImVec4 AccentHoverColor = ImVec4(145.0f / 255.0f, 145.0f / 255.0f, 145.0f / 255.0f, 1.0f);
+    constexpr ImVec4 StartColor = ImVec4(196.0f / 255.0f, 196.0f / 255.0f, 196.0f / 255.0f, 1.0f);
+    constexpr ImVec4 WinColor = ImVec4(190.0f / 255.0f, 190.0f / 255.0f, 190.0f / 255.0f, 1.0f);
 
-float DpiScale = 1.0f;
+    float DpiScale = 1.0f;
 
-const std::array<GameWindow::GameSpec, 14> GameSpecs = {{
-    {"Classic Tic-Tac-Toe", 3, 3, 3},
-    {"SUS", 3, 3, 3},
-    {"Four in a Row", 6, 7, 4},
-    {"5x5 Tic-Tac-Toe", 5, 5, 3},
-    {"Word Tic-Tac-Toe", 3, 3, 3},
-    {"Misere Tic-Tac-Toe", 3, 3, 3},
-    {"Diamond Tic-Tac-Toe", 5, 5, 3},
-    {"4x4 Tic-Tac-Toe", 4, 4, 3},
-    {"Pyramid", 3, 5, 3},
-    {"Numerical Tic-Tac-Toe", 3, 3, 3},
-    {"Obstacle Tic-Tac-Toe", 6, 6, 3},
-    {"Infinity", 3, 3, 3},
-    {"Ultimate Tic-Tac-Toe", 9, 9, 3},
-    {"Memory Tic-Tac-Toe", 3, 3, 3},
-}};
+    const std::array<GameWindow::GameSpec, 12> GameSpecs = {{
+        {"Classic Tic-Tac-Toe", 3, 3, 3},
+        {"SUS", 3, 3, 3},
+        {"Four in a Row", 6, 7, 4},
+        {"5x5 Tic-Tac-Toe", 5, 5, 3},
+        {"Word Tic-Tac-Toe", 3, 3, 3},
+        {"Misere Tic-Tac-Toe", 3, 3, 3},
+        {"Diamond Tic-Tac-Toe", 5, 5, 3},
+        {"4x4 Tic-Tac-Toe", 4, 4, 3},
+        {"Pyramid", 3, 5, 3},
+        {"Numerical Tic-Tac-Toe", 3, 3, 3},
+        {"Ultimate Tic-Tac-Toe", 9, 9, 3},
+        {"Memory Tic-Tac-Toe", 3, 3, 3},
+    }};
 
-void showWindowError(const wchar_t *message)
-{
-    MessageBoxW(nullptr, message, L"XO Games", MB_OK | MB_ICONERROR);
-}
-
-LRESULT WINAPI windowProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
-{
-    if (ImGui::GetCurrentContext() != nullptr &&
-        ImGui_ImplWin32_WndProcHandler(window, message, wParam, lParam))
-        return TRUE;
-
-    switch (message)
+    void showWindowError(const wchar_t *message)
     {
-    case WM_SIZE:
-        return 0;
-    case WM_GETMINMAXINFO:
-    {
-        auto *limits = reinterpret_cast<MINMAXINFO *>(lParam);
-        limits->ptMinTrackSize.x = static_cast<LONG>(std::lround(800.0f * DpiScale));
-        limits->ptMinTrackSize.y = static_cast<LONG>(std::lround(580.0f * DpiScale));
-        return 0;
+        MessageBoxW(nullptr, message, L"XO Games", MB_OK | MB_ICONERROR);
     }
-    case WM_ERASEBKGND:
-        return 1;
-    case WM_SYSCOMMAND:
-        if ((wParam & 0xfff0) == SC_KEYMENU)
+
+    LRESULT WINAPI windowProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
+    {
+        if (ImGui::GetCurrentContext() != nullptr &&
+            ImGui_ImplWin32_WndProcHandler(window, message, wParam, lParam))
+            return TRUE;
+
+        switch (message)
+        {
+        case WM_SIZE:
             return 0;
-        break;
-    case WM_DESTROY:
-        PostQuitMessage(0);
-        return 0;
-    }
+        case WM_GETMINMAXINFO:
+        {
+            auto *limits = reinterpret_cast<MINMAXINFO *>(lParam);
+            limits->ptMinTrackSize.x = static_cast<LONG>(std::lround(800.0f * DpiScale));
+            limits->ptMinTrackSize.y = static_cast<LONG>(std::lround(580.0f * DpiScale));
+            return 0;
+        }
+        case WM_ERASEBKGND:
+            return 1;
+        case WM_SYSCOMMAND:
+            if ((wParam & 0xfff0) == SC_KEYMENU)
+                return 0;
+            break;
+        case WM_DESTROY:
+            PostQuitMessage(0);
+            return 0;
+        }
 
-    return DefWindowProcW(window, message, wParam, lParam);
-}
+        return DefWindowProcW(window, message, wParam, lParam);
+    }
 }
 
 const GameWindow::GameSpec &GameWindow::gameSpec(int index)
@@ -169,7 +167,8 @@ void GameWindow::renderBoard()
     const std::vector<std::pair<int, int>> validMoves = legalMoves();
     const bool fourInARow = selectedGame_ == 2;
     const bool fourByFour = selectedGame_ == 7;
-    const bool isMemoryGame = selectedGame_ == 13;
+    const bool ultimate = selectedGame_ == 10;
+    const bool isMemoryGame = selectedGame_ == 11;
     const bool humanTurn = matchStarted_ && !matchFinished_ &&
                            playerTypes_[currentPlayer_] == 0;
     int hoveredColumn = -1;
@@ -188,7 +187,9 @@ void GameWindow::renderBoard()
                 origin.y + startY + row * (cellSize + spacing)));
 
             const char cell = board_[row][column];
-            const bool blocked = cell == '#';
+            const int miniBoard = ultimate ? ultimateMiniBoard(row, column) : -1;
+            const bool blocked = cell == '#' ||
+                                 (ultimate && ultimateBoardClosed(miniBoard));
             const bool isWinningCell = winningCells_[row][column];
             if (!isPlayable(row, column) && !blocked)
             {
@@ -209,7 +210,7 @@ void GameWindow::renderBoard()
                 }
             }
             const bool isLegal = std::find(
-                validMoves.begin(), validMoves.end(), std::make_pair(row, column)) != validMoves.end();
+                                     validMoves.begin(), validMoves.end(), std::make_pair(row, column)) != validMoves.end();
             const char activeMark = currentPlayer_ == 0 ? 'X' : 'O';
             const bool isSelectedPiece =
                 fourByFour && selectedPiece_ == std::make_pair(row, column);
@@ -217,10 +218,10 @@ void GameWindow::renderBoard()
                 humanTurn && !blocked &&
                 (fourInARow
                      ? cell == ' ' && landingRow >= 0
-                     : fourByFour
-                           ? isPlayable(row, column) &&
-                                 (isLegal || cell == activeMark)
-                           : cell == ' ' && isPlayable(row, column) && isLegal);
+                 : fourByFour
+                     ? isPlayable(row, column) &&
+                           (isLegal || cell == activeMark)
+                     : cell == ' ' && isPlayable(row, column) && isLegal);
             const ImVec4 baseColor = blocked
                                          ? BlockedColor
                                          : (isWinningCell
@@ -302,7 +303,7 @@ void GameWindow::renderBoard()
             &ghostMark, &ghostMark + 1);
     }
 
-    if (selectedGame_ == 12)
+    if (selectedGame_ == 10)
     {
         const ImU32 separatorColor = ImGui::ColorConvertFloat4ToU32(AccentHoverColor);
         for (int boundary = 3; boundary < spec.columns; boundary += 3)
@@ -318,6 +319,21 @@ void GameWindow::renderBoard()
             drawList->AddLine(
                 ImVec2(boardMin.x, y), ImVec2(boardMin.x + boardWidth, y),
                 separatorColor, 3.0f * DpiScale);
+        }
+        if (ultimateNextBoard_ >= 0 && !ultimateBoardClosed(ultimateNextBoard_))
+        {
+            const int boardRow = ultimateNextBoard_ / 3;
+            const int boardColumn = ultimateNextBoard_ % 3;
+            const ImVec2 miniBoardMin(
+                boardMin.x + boardColumn * 3 * (cellSize + spacing),
+                boardMin.y + boardRow * 3 * (cellSize + spacing));
+            const ImVec2 miniBoardMax(
+                miniBoardMin.x + 3 * cellSize + 2 * spacing,
+                miniBoardMin.y + 3 * cellSize + 2 * spacing);
+            drawList->AddRect(
+                miniBoardMin, miniBoardMax,
+                ImGui::ColorConvertFloat4ToU32(AccentHoverColor),
+                8.0f * DpiScale, 0, 3.0f * DpiScale);
         }
     }
 
@@ -394,27 +410,6 @@ void GameWindow::renderControlMenu(float width, float height)
     ImGui::PopStyleVar();
     ImGui::PopStyleColor(4);
 
-    ImGui::Spacing();
-    ImGui::TextWrapped("%s", GameSpecs[static_cast<std::size_t>(selectedGame_)].name);
-    if (selectedGame_ == 5)
-        ImGui::TextWrapped(
-            "Avoid making three marks in any row, column, or diagonal. The player who "
-            "completes a line loses; a full board with no line is a draw.");
-    else if (selectedGame_ == 6)
-        ImGui::TextWrapped(
-            "Win with a line of 3 and a line of 4 in different directions that share "
-            "one mark.");
-    else if (selectedGame_ == 7)
-        ImGui::TextWrapped(
-            "Move a token to an adjacent empty square horizontally or vertically. "
-            "No diagonal moves or jumps; align 3 in a row, column, or diagonal.");
-    if (matchStarted_ && !matchFinished_)
-        ImGui::TextDisabled("Match in progress");
-    else if (matchFinished_)
-        ImGui::TextDisabled("Match complete");
-    else
-        ImGui::TextDisabled("Ready when you are");
-
     ImGui::EndChild();
     ImGui::PopStyleColor(2);
 }
@@ -435,6 +430,8 @@ void GameWindow::resetBoard(bool startMatch)
     winningCells_.assign(spec.rows, std::vector<bool>(spec.columns, false));
     memoryRevealUntil_.assign(spec.rows, std::vector<double>(spec.columns, 0.0));
     availableNumbers_ = {1, 2, 3, 4, 5, 6, 7, 8, 9};
+    ultimateWinners_.fill(' ');
+    ultimateNextBoard_ = -1;
     selectedPiece_ = {-1, -1};
     currentPlayer_ = 0;
     matchStarted_ = startMatch;
@@ -444,14 +441,7 @@ void GameWindow::resetBoard(bool startMatch)
     if (startMatch && selectedGame_ == 9)
         status_ += " - place an odd number";
 
-    if (selectedGame_ == 10)
-    {
-        board_[1][1] = '#';
-        board_[2][4] = '#';
-        board_[4][2] = '#';
-        board_[4][5] = '#';
-    }
-    else if (selectedGame_ == 7)
+    if (selectedGame_ == 7)
     {
         board_[0] = {'O', 'X', 'O', 'X'};
         board_[3] = {'X', 'O', 'X', 'O'};
@@ -470,8 +460,70 @@ bool GameWindow::isPlayable(int row, int column) const
         return (row == 0 && column == 2) ||
                (row == 1 && column >= 1 && column <= 3) ||
                row == 2;
+    if (selectedGame_ == 10)
+        return !ultimateBoardClosed(ultimateMiniBoard(row, column));
 
     return board_[row][column] != '#';
+}
+
+int GameWindow::ultimateMiniBoard(int row, int column) const
+{
+    return (row / 3) * 3 + column / 3;
+}
+
+bool GameWindow::ultimateBoardClosed(int miniBoard) const
+{
+    if (miniBoard < 0 || miniBoard >= static_cast<int>(ultimateWinners_.size()) ||
+        ultimateWinners_[static_cast<std::size_t>(miniBoard)] != ' ')
+        return true;
+
+    const int firstRow = (miniBoard / 3) * 3;
+    const int firstColumn = (miniBoard % 3) * 3;
+    for (int row = firstRow; row < firstRow + 3; ++row)
+    {
+        for (int column = firstColumn; column < firstColumn + 3; ++column)
+        {
+            if (board_[row][column] == ' ')
+                return false;
+        }
+    }
+    return true;
+}
+
+bool GameWindow::ultimateMiniBoardWon(int miniBoard, char mark) const
+{
+    const int firstRow = (miniBoard / 3) * 3;
+    const int firstColumn = (miniBoard % 3) * 3;
+    for (int index = 0; index < 3; ++index)
+    {
+        if ((board_[firstRow + index][firstColumn] == mark &&
+             board_[firstRow + index][firstColumn + 1] == mark &&
+             board_[firstRow + index][firstColumn + 2] == mark) ||
+            (board_[firstRow][firstColumn + index] == mark &&
+             board_[firstRow + 1][firstColumn + index] == mark &&
+             board_[firstRow + 2][firstColumn + index] == mark))
+            return true;
+    }
+    return (board_[firstRow][firstColumn] == mark &&
+            board_[firstRow + 1][firstColumn + 1] == mark &&
+            board_[firstRow + 2][firstColumn + 2] == mark) ||
+           (board_[firstRow][firstColumn + 2] == mark &&
+            board_[firstRow + 1][firstColumn + 1] == mark &&
+            board_[firstRow + 2][firstColumn] == mark);
+}
+
+char GameWindow::ultimateMainBoardWinner() const
+{
+    constexpr std::array<std::array<int, 3>, 8> lines = {{{{0, 1, 2}}, {{3, 4, 5}}, {{6, 7, 8}}, {{0, 3, 6}}, {{1, 4, 7}}, {{2, 5, 8}}, {{0, 4, 8}}, {{2, 4, 6}}}};
+    for (const auto &line : lines)
+    {
+        const char mark = ultimateWinners_[static_cast<std::size_t>(line[0])];
+        if (mark != ' ' &&
+            mark == ultimateWinners_[static_cast<std::size_t>(line[1])] &&
+            mark == ultimateWinners_[static_cast<std::size_t>(line[2])])
+            return mark;
+    }
+    return ' ';
 }
 
 std::vector<std::pair<int, int>> GameWindow::legalMoves() const
@@ -494,6 +546,24 @@ std::vector<std::pair<int, int>> GameWindow::legalMoves() const
     }
 
     const GameSpec &spec = gameSpec(selectedGame_);
+    if (selectedGame_ == 10)
+    {
+        const bool forcedBoardAvailable =
+            ultimateNextBoard_ >= 0 && !ultimateBoardClosed(ultimateNextBoard_);
+        for (int row = 0; row < spec.rows; ++row)
+        {
+            for (int column = 0; column < spec.columns; ++column)
+            {
+                const int miniBoard = ultimateMiniBoard(row, column);
+                if (board_[row][column] == ' ' &&
+                    !ultimateBoardClosed(miniBoard) &&
+                    (!forcedBoardAvailable || miniBoard == ultimateNextBoard_))
+                    moves.emplace_back(row, column);
+            }
+        }
+        return moves;
+    }
+
     if (selectedGame_ == 2)
     {
         for (int column = 0; column < spec.columns; ++column)
@@ -523,8 +593,7 @@ std::vector<std::pair<int, int>> GameWindow::legalMoves() const
 
 std::vector<GameWindow::FourByFourMove> GameWindow::fourByFourMoves(int player) const
 {
-    constexpr std::array<std::pair<int, int>, 4> directions = {{
-        {-1, 0}, {1, 0}, {0, -1}, {0, 1}}};
+    constexpr std::array<std::pair<int, int>, 4> directions = {{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}};
     const char mark = player == 0 ? 'X' : 'O';
     std::vector<FourByFourMove> moves;
 
@@ -543,9 +612,8 @@ std::vector<GameWindow::FourByFourMove> GameWindow::fourByFourMoves(int player) 
                     destinationColumn >= 0 && destinationColumn < 4 &&
                     board_[destinationRow][destinationColumn] == ' ')
                 {
-                    moves.push_back({
-                        {row, column},
-                        {destinationRow, destinationColumn}});
+                    moves.push_back({{row, column},
+                                     {destinationRow, destinationColumn}});
                 }
             }
         }
@@ -626,6 +694,79 @@ bool GameWindow::submitMove(int row, int column)
         return true;
     }
 
+    if (selectedGame_ == 10)
+    {
+        const auto moves = legalMoves();
+        if (std::find(moves.begin(), moves.end(), std::make_pair(row, column)) ==
+            moves.end())
+            return false;
+
+        const char mark = currentPlayer_ == 0 ? 'X' : 'O';
+        const int miniBoard = ultimateMiniBoard(row, column);
+        board_[row][column] = mark;
+        if (ultimateMiniBoardWon(miniBoard, mark))
+        {
+            ultimateWinners_[static_cast<std::size_t>(miniBoard)] = mark;
+            constexpr std::array<std::array<int, 3>, 8> lines = {{{{0, 1, 2}}, {{3, 4, 5}}, {{6, 7, 8}}, {{0, 3, 6}}, {{1, 4, 7}}, {{2, 5, 8}}, {{0, 4, 8}}, {{2, 4, 6}}}};
+            if (ultimateMainBoardWinner() == mark)
+            {
+                for (const auto &line : lines)
+                {
+                    if (ultimateWinners_[static_cast<std::size_t>(line[0])] != mark ||
+                        ultimateWinners_[static_cast<std::size_t>(line[1])] != mark ||
+                        ultimateWinners_[static_cast<std::size_t>(line[2])] != mark)
+                        continue;
+
+                    for (int winningBoard : line)
+                    {
+                        const int firstRow = (winningBoard / 3) * 3;
+                        const int firstColumn = (winningBoard % 3) * 3;
+                        for (int localRow = 0; localRow < 3; ++localRow)
+                        {
+                            for (int localColumn = 0; localColumn < 3; ++localColumn)
+                                winningCells_[firstRow + localRow][firstColumn + localColumn] = true;
+                        }
+                    }
+                    break;
+                }
+                status_ = currentPlayer_ == 0
+                              ? "Player 1 (X) wins Ultimate Tic-Tac-Toe!"
+                              : "Player 2 (O) wins Ultimate Tic-Tac-Toe!";
+                matchFinished_ = true;
+                return true;
+            }
+        }
+
+        ultimateNextBoard_ = (row % 3) * 3 + column % 3;
+        if (ultimateBoardClosed(ultimateNextBoard_))
+            ultimateNextBoard_ = -1;
+
+        currentPlayer_ = 1 - currentPlayer_;
+        status_ = currentPlayer_ == 0
+                      ? "Player 1's turn (X)"
+                      : "Player 2's turn (O)";
+        if (ultimateNextBoard_ >= 0)
+        {
+            constexpr std::array<const char *, 9> boardNames = {{"top-left", "top-middle", "top-right",
+                                                                 "middle-left", "center", "middle-right",
+                                                                 "bottom-left", "bottom-middle", "bottom-right"}};
+            status_ += " - play in the ";
+            status_ += boardNames[static_cast<std::size_t>(ultimateNextBoard_)];
+            status_ += " board";
+        }
+        else
+        {
+            status_ += " - choose any open board";
+        }
+
+        if (legalMoves().empty())
+        {
+            matchFinished_ = true;
+            status_ = "It's a draw!";
+        }
+        return true;
+    }
+
     if (!isPlayable(row, column) || board_[row][column] != ' ')
         return false;
 
@@ -635,7 +776,8 @@ bool GameWindow::submitMove(int row, int column)
         const int parity = currentPlayer_ == 0 ? 1 : 0;
         const auto number = std::find_if(
             availableNumbers_.begin(), availableNumbers_.end(),
-            [parity](int value) { return value % 2 == parity; });
+            [parity](int value)
+            { return value % 2 == parity; });
         if (number == availableNumbers_.end())
             return false;
         mark = static_cast<char>('0' + *number);
@@ -643,7 +785,7 @@ bool GameWindow::submitMove(int row, int column)
     }
 
     board_[row][column] = mark;
-    if (selectedGame_ == 13)
+    if (selectedGame_ == 11)
         memoryRevealUntil_[row][column] = ImGui::GetTime() + 1.0;
     auto winningLine = findWinningLine(row, column, mark);
     if (!winningLine.empty())
@@ -686,8 +828,7 @@ std::vector<std::pair<int, int>> GameWindow::findWinningLine(
     int row, int column, char mark) const
 {
     const GameSpec &spec = gameSpec(selectedGame_);
-    constexpr std::array<std::pair<int, int>, 4> directions = {{
-        {0, 1}, {1, 0}, {1, 1}, {1, -1}}};
+    constexpr std::array<std::pair<int, int>, 4> directions = {{{0, 1}, {1, 0}, {1, 1}, {1, -1}}};
 
     if (selectedGame_ == 6)
     {
@@ -867,6 +1008,22 @@ std::pair<int, int> GameWindow::chooseAiMove()
     const auto moves = legalMoves();
     if (moves.empty())
         return {-1, -1};
+
+    if (selectedGame_ == 10 && playerTypes_[currentPlayer_] == 2)
+    {
+        const char ownMark = currentPlayer_ == 0 ? 'X' : 'O';
+        for (const auto &move : moves)
+        {
+            board_[move.first][move.second] = ownMark;
+            const bool winsMiniBoard =
+                ultimateMiniBoardWon(ultimateMiniBoard(move.first, move.second), ownMark);
+            board_[move.first][move.second] = ' ';
+            if (winsMiniBoard)
+                return move;
+        }
+        std::uniform_int_distribution<std::size_t> distribution(0, moves.size() - 1);
+        return moves[distribution(random_)];
+    }
 
     if (playerTypes_[currentPlayer_] == 2 && selectedGame_ != 9)
     {

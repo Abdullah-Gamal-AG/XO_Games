@@ -10,8 +10,6 @@ enum class GameType
     FOUR_BY_FOUR,
     PRYMID,
     NUMERICAL,
-    OBSTACLE,
-    INFINITY_GAME,
     ULTMIATE,
     MEMORY,
 };
