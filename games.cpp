@@ -125,6 +125,7 @@ std::vector<bgf::Move<char>> NormalXOBoard::get_valid_moves(char symbol) const
     return empty_cell_moves(*this, symbol, BLANK);
 }
 
+// Only check lines passing through the latest move to avoid counting previous points
 SUSBoard::SUSBoard() : bgf::Board<char>(3, 3, BLANK) {}
 bool SUSBoard::update_board(const bgf::Move<char> &move)
 {
@@ -144,6 +145,7 @@ bool SUSBoard::update_board(const bgf::Move<char> &move)
     board[x][y] = s;
     ++n_moves;
 
+    // Independent conditions allow a single move to complete multiple SUS sequences
     if (board[x][0] == 'S' && board[x][1] == 'U' && board[x][2] == 'S')
     {
         points++;
@@ -175,6 +177,7 @@ bool SUSBoard::update_board(const bgf::Move<char> &move)
 
     return true;
 }
+// The winner is determined only after all nine cells are occupied
 bool SUSBoard::is_win(const bgf::Player<char> &player) const
 {
     if (n_moves != 9)
@@ -199,6 +202,8 @@ std::vector<bgf::Move<char>> SUSBoard::get_valid_moves(char symbol) const
 }
 
 FourInARowBoard::FourInARowBoard() : bgf::Board<char>(6, 7, BLANK) {}
+
+// Simulate gravity by searching for the lowest available cell
 bool FourInARowBoard::update_board(const bgf::Move<char> &move)
 {
     int y = move.get_y();
@@ -210,6 +215,7 @@ bool FourInARowBoard::update_board(const bgf::Move<char> &move)
     if (y < 0 || y >= columns)
         return false;
 
+    // The player chooses a column, while the board determines the row
     for (int x = rows - 1; x >= 0; x--)
     {
         if (board[x][y] == BLANK)
@@ -267,7 +273,9 @@ bool FourInARowBoard::is_draw(const bgf::Player<char> &player) const
 std::vector<bgf::Move<char>> FourInARowBoard::get_valid_moves(char symbol) const
 {
     std::vector<bgf::Move<char>> moves;
-    moves.reserve(columns); // can only place a symbol in a column in the most-bottom cell of this column => at most 7 moves
+    // can only place a symbol in a column in the most-bottom cell of this column => at most 7 moves
+    // Each non-full column represents exactly one legal move
+    moves.reserve(columns);
 
     for (int y = 0; y < columns; ++y)
     {
@@ -286,7 +294,8 @@ bool FiveByFiveBoard::update_board(const bgf::Move<char> &move)
 
     if (s != 'X' && s != 'O')
         return false;
-        
+
+    // Stop at 24 moves to give both players an equal number of turns
     if (n_moves >= 24 || !in_bounds(x, y) || board[x][y] != BLANK)
         return false;
 
@@ -307,6 +316,7 @@ bool FiveByFiveBoard::update_board(const bgf::Move<char> &move)
                 points++;
         }
     }
+    // Replace the previous score because the entire board is recalculated
     if (s == 'X')
         X_score = points;
     else
@@ -339,6 +349,8 @@ std::vector<bgf::Move<char>> FiveByFiveBoard::get_valid_moves(char symbol) const
 
     return empty_cell_moves(*this, symbol, BLANK);
 }
+
+// Load the dictionary into a hash set for fast word lookup
 WordBoard::WordBoard() : bgf::Board<char>(3, 3, BLANK)
 {
     std::ifstream file("dic.txt");
@@ -365,6 +377,7 @@ bool WordBoard::update_board(const bgf::Move<char> &move)
     if (!std::isalpha(static_cast<unsigned char>(s)))
         return false;
 
+    // Normalize letters to uppercase to ensure case-insensitive matching
     s = static_cast<char>(std::toupper(static_cast<unsigned char>(s)));
 
     board[x][y] = s;
@@ -393,6 +406,7 @@ bool WordBoard::is_draw(const bgf::Player<char> &player) const
 }
 std::vector<bgf::Move<char>> WordBoard::get_valid_moves(char symbol) const
 {
+    // Each empty cell represents 26 possible moves
     std::vector<bgf::Move<char>> moves;
     moves.reserve((9 - n_moves) * 26);
 

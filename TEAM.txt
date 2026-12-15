@@ -12,5 +12,5 @@ NAME2:         Belal Yasser Ahmed Boriek
 FILES2:        sus, four in a row, 5 by 5, word, numerical, memory, ultimate 
 
 GITHUB:        https://github.com/Abdullah-Gamal-AG/XO_Games
-VIDEO_DESIGN:  https://youtube.com/...
-VIDEO_GUI:     https://youtube.com/...   (leave blank if no GUI)
+VIDEO_LINK:   https://drive.google.com/drive/folders/1C4jBL09-VLIy0Wv3GTXZaGy94ocF0NGc?hl=ar
+
